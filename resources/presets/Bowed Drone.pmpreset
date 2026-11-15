@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PhysModPreset name="Bowed Drone" version="1" model="String">
+  <Param id="masterGain" value="-4"/>
+  <Param id="String_decay" value="1.2"/>
+  <Param id="String_brightness" value="0.6"/>
+  <Param id="String_pluck_position" value="0.12"/>
+  <Param id="String_bow" value="0.9"/>
+  <Param id="String_release" value="0.6"/>
+</PhysModPreset>

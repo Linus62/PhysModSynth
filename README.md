@@ -1,0 +1,215 @@
+# PhysModSynth
+
+Grundgerüst für einen polyphonen Physical-Modeling-Synthesizer als VST3-Plugin
+(plus Standalone-Programm zum Entwickeln).
+
+![Screenshot](docs/screenshot.png)
+
+| Baustein | Lösung |
+|---|---|
+| DSP | [Faust](https://faust.grame.fr) – jedes Modell ist eine `.dsp`-Datei in `dsp/` |
+| Plugin / VST3 | [JUCE 9](https://juce.com) über CMake |
+| UI | [foleys_gui_magic](https://github.com/ffAudio/foleys_gui_magic) (BSD-3): Layout als XML, im Debug-Build live editierbar; Drehknöpfe, Schieber, Oszilloskop, Spektrum, Pegelanzeige |
+| Spielweise | 16 Stimmen, MPE (Druck, Timbre, Pitch-Bend pro Note) oder klassisches MIDI |
+| Presets | XML-Dateien, Werks-Presets einkompiliert, User-Presets im Benutzerordner |
+| Entwicklung | VS Code mit CMake Tools, Tasks und Debug-Konfigurationen in `.vscode/` |
+
+Enthalten sind drei Beispiel-Resonatoren: **Saite** (Wellenleiter, gezupft/gestrichen),
+**Röhre** (Klarinetten-Wellenleiter mit Rohrblatt) und **Modal** (Stab/Glocke aus 8 Eigenmoden).
+
+---
+
+## 1. Voraussetzungen (Windows)
+
+1. **Visual Studio Build Tools** (2022 oder neuer) mit dem Workload *Desktopentwicklung mit C++*
+   – oder ein vollständiges Visual Studio. VS Code selbst bringt keinen Compiler mit.
+2. **CMake ≥ 3.22** und **Git** (beide im `PATH`).
+3. **VS Code** mit den Erweiterungen *C/C++* und *CMake Tools* (werden beim Öffnen vorgeschlagen).
+4. **Faust** (optional, aber nötig sobald du `.dsp`-Dateien änderst):
+   Installer von <https://faust.grame.fr/downloads/>, `faust.exe` muss im `PATH` liegen.
+   Ohne Faust baut das Projekt mit den eingecheckten Dateien aus `dsp/generated/`.
+   Für Syntax-Highlighting gibt es im VS-Code-Marketplace Faust-Erweiterungen.
+
+JUCE und foleys_gui_magic lädt CMake beim ersten Konfigurieren selbst herunter
+(nach `build/_deps`, einmalig ein paar Minuten).
+
+## 2. Bauen und starten
+
+Ordner in VS Code öffnen, Preset **Standard** wählen, dann:
+
+- `Strg+Umschalt+B` → **Build: Debug**
+- `F5` → **Standalone (Debug)** startet das Plugin als eigenes Programm mit Debugger
+
+Oder im Terminal:
+
+```powershell
+cmake --preset default
+cmake --build --preset debug      # oder: release
+ctest --preset default            # Tests
+```
+
+Ergebnisse:
+
+```
+build/PhysModSynth_artefacts/<Debug|Release>/VST3/PhysModSynth.vst3
+build/PhysModSynth_artefacts/<Debug|Release>/Standalone/PhysModSynth.exe
+```
+
+Der erste Build dauert einige Minuten (JUCE wird mitkompiliert), danach nur noch Sekunden.
+
+### In Cubase verwenden
+
+Nach jedem Build wird das VST3 nach `%LOCALAPPDATA%\Programs\Common\VST3` kopiert
+(Benutzer-VST3-Ordner, keine Admin-Rechte nötig). Findet Cubase es dort nicht, den Pfad im
+*VST-PlugIn-Manager* ergänzen oder das `.vst3` nach `C:\Program Files\Common Files\VST3` kopieren.
+Abschalten lässt sich das Kopieren mit `-DPMS_COPY_PLUGIN_AFTER_BUILD=OFF`.
+
+Für Cubase immer den **Release**-Build nehmen – der Debug-Build ist deutlich langsamer und
+öffnet zusätzlich das Editor-Fenster des GUI-Designers.
+
+### Osmose / MPE
+
+- Im Plugin **MIDI Mode = MPE** (Standard) und **MPE Bend Range = 48** (Standard des Osmose).
+- Das Plugin erwartet die rohen MPE-Daten: Kanal 1 = Master, Kanäle 2–16 = je eine Note.
+  Die Spur muss also alle MIDI-Kanäle durchreichen (Kanal „Alle/Any“).
+- Zuordnung: Tastendruck (Z) → `pressure`, Vor/Zurück (Y, CC 74) → `timbre`,
+  seitliches Wackeln/Glide (X) → Tonhöhe, Anschlag → `gain`.
+- Für den Motif XS oder andere Keyboards: **MIDI Mode = Classic MIDI**. Dann übernimmt die
+  Anschlagstärke die Rolle des Drucks (sonst bliebe die Röhre stumm), Aftertouch kann ihn erhöhen,
+  das Pitch-Rad arbeitet mit ±2 Halbtönen.
+
+---
+
+## 3. Aufbau
+
+```
+PhysModSynth/
+├─ CMakeLists.txt            Projekt, Abhängigkeiten, Liste der Resonatoren
+├─ CMakePresets.json
+├─ cmake/Resonators.cmake    Faust → C++ und Erzeugung der Modell-Registry
+├─ dsp/
+│  ├─ voice.lib              gemeinsame Stimmen-Schnittstelle (freq, gain, gate, pressure, timbre)
+│  ├─ String.dsp  Tube.dsp  Modal.dsp
+│  ├─ _Template.dsp.txt      Vorlage für neue Modelle
+│  ├─ faust_arch.h           minimale Faust-Architekturdatei
+│  └─ generated/             von Faust erzeugter C++-Code (eingecheckt)
+├─ source/
+│  ├─ dsp/Resonator.h        Schnittstelle „eine Stimme eines Modells“ – ohne JUCE, ohne Faust
+│  ├─ dsp/FaustResonator.h   Adapter Faust-Klasse → Resonator, liest Parameter + Metadaten aus
+│  ├─ synth/ResonatorVoice   MPE-Stimme: Note/Druck/Timbre/Bend → Resonator, Ausklang-Erkennung
+│  ├─ synth/SynthEngine      16 Stimmen, MPE-/Legacy-Umschaltung, Master-Gain
+│  ├─ Parameters             alle Plugin-Parameter (global + automatisch je Modell)
+│  ├─ presets/PresetManager  Laden/Speichern/Löschen, Werks- und User-Presets
+│  ├─ ui/PresetBar           Preset-Leiste
+│  ├─ ui/ResonatorPanel      Drehknöpfe des gewählten Modells (automatisch erzeugt)
+│  └─ PluginProcessor        verbindet alles, registriert die UI-Komponenten
+├─ resources/
+│  ├─ magic.xml              GUI-Layout und Farben
+│  └─ presets/*.pmpreset     Werks-Presets
+└─ tests/
+   ├─ RenderTest.cpp         nur DSP: endlich, nicht stumm, Stimmung auf ±15 Cent
+   └─ PluginTest.cpp         ganzes Plugin: MIDI/MPE → Audio, Presets, DAW-Zustand
+```
+
+Signalfluss:
+
+```
+MIDI/MPE ─► juce::MPESynthesiser ─► 16 × ResonatorVoice ─► Σ ─► Master-Gain ─► Ausgang
+                                        │                              │
+                 Parameter (APVTS) ─────┘                Oszilloskop / Spektrum / Meter
+```
+
+Jede Stimme hält von **jedem** Modell eine fertig initialisierte Instanz. Das gewählte Modell wird
+beim Anschlag festgelegt; ein Wechsel braucht deshalb keine Speicherallokation im Audio-Thread,
+und bereits klingende Noten klingen mit ihrem alten Modell aus.
+
+---
+
+## 4. Einen neuen Resonator hinzufügen
+
+1. `dsp/_Template.dsp.txt` nach `dsp/Flute.dsp` kopieren und das Modell schreiben.
+2. In `CMakeLists.txt` den Namen **hinten** anhängen – an beiden Stellen:
+
+   ```cmake
+   pms_add_resonators(PhysModSynth  String Tube Modal Flute)
+   ...
+   pms_add_resonators(ResonatorTest String Tube Modal Flute)
+   ```
+3. Bauen. Fertig: Das Modell steht in der Auswahl, seine Regler sind automatisierbare
+   Plugin-Parameter (`Flute_<regler>`), haben Drehknöpfe im UI und landen in den Presets.
+   Der Test prüft das neue Modell automatisch mit.
+
+Regeln für `.dsp`-Dateien:
+
+- Die fünf Regler aus `voice.lib` setzt der C++-Code pro Stimme; **alle anderen** `hslider`/`nentry`
+  werden Plugin-Parameter. Metadaten: `[unit:s]`, `[scale:log]`, `[tooltip:…]`.
+- Ein Ausgang = mono, zwei = stereo. Keine Eingänge.
+- Das Modell muss von selbst ausklingen, wenn `gate` = 0 und `pressure` = 0 – die Stimme wird
+  freigegeben, sobald sie 50 ms lang unter −80 dB liegt.
+- Vorsicht mit `si.smoo` auf Werten, die beim Anschlag sofort stimmen müssen (siehe Vorlage).
+- Wird ein Modell instabil (NaN oder Pegel > +24 dB), schaltet die Stimme es stumm und setzt es zurück.
+- Reihenfolge nie umsortieren: Die Position ist der Wert des Host-Parameters „Resonator“
+  (DAW-Automation). Presets sind davon unabhängig, sie speichern die Modell-ID.
+
+Ein Modell muss nicht in Faust geschrieben sein: Wer `pms::Resonator` direkt in C++ implementiert
+und in die Registry einträgt, bekommt dieselbe Integration.
+
+Nützlich beim Entwickeln: Task **Faust: Blockdiagramm (SVG)** und die
+[Faust-Bibliotheksdoku](https://faustlibraries.grame.fr) (`physmodels.lib` enthält Bausteine für
+Saiten, Rohre, Blätter, Membranen).
+
+---
+
+## 5. Oberfläche anpassen
+
+Das komplette Layout steht in `resources/magic.xml`. Im **Debug**-Build öffnet sich neben dem
+Plugin die *Toolbox* von foleys_gui_magic: Elemente per Drag & Drop anordnen, Eigenschaften und
+Farben ändern, mit *File → Save* zurück nach `magic.xml` schreiben, neu bauen.
+
+Verfügbare Elemente: `View` (Flexbox-Container), `Slider` (rotary, linear, …), `ComboBox`,
+`ToggleButton`, `TextButton`, `Label`, `Plot`, `Meter`, `XYDragComponent`, `KeyboardComponent`,
+`MidiLearn` sowie die beiden eigenen: `PresetBar` und `ResonatorPanel`.
+
+- Globale Parameter bindest du mit `parameter="…"` an ein Element.
+- Datenquellen für Plots sind `waveform`, `spectrum` (beide `Plot`) und `output` (`Meter`).
+- Eigene Komponenten: Klasse von `foleys::GuiItem` ableiten und in
+  `PhysModSynthProcessor::initialiseBuilder()` registrieren – `ui/PresetBar` ist das Muster dafür.
+
+Bekannte Eigenheit: Ein `ToggleButton` von foleys_gui_magic zeigt bei Bool-Parametern mit
+Standardwert „an“ anfangs den falschen Zustand. Der MIDI-Modus ist deshalb ein Auswahl-Parameter.
+
+---
+
+## 6. Presets
+
+- **Werks-Presets**: `resources/presets/*.pmpreset`, werden ins Plugin einkompiliert.
+  Ein gutes User-Preset wird zum Werks-Preset, indem du die Datei dorthin kopierst.
+- **User-Presets**: `%APPDATA%\PhysModSynth\Presets\*.pmpreset` (Knopf *Save* in der Preset-Leiste).
+
+Das Format ist lesbares XML mit echten Werten:
+
+```xml
+<PhysModPreset name="Bowed Drone" version="1" model="String">
+  <Param id="masterGain" value="-4"/>
+  <Param id="String_bow" value="0.9"/>
+  ...
+</PhysModPreset>
+```
+
+Fehlende Parameter erhalten beim Laden ihren Standardwert, unbekannte werden ignoriert – alte
+Presets bleiben also gültig, wenn Modelle oder Regler dazukommen. **MIDI Mode** und
+**MPE Bend Range** gehören zum Controller-Setup und werden von Presets nicht angefasst
+(im DAW-Projekt werden sie gespeichert).
+
+---
+
+## 7. Lizenzen
+
+- **JUCE 9**: wahlweise AGPLv3 oder die kommerzielle JUCE-Lizenz – vor einer Weitergabe des
+  Plugins die Bedingungen auf <https://juce.com/get-juce> prüfen.
+- **foleys_gui_magic**: BSD-3-Clause.
+- **Faust**: Der erzeugte C++-Code gehört dir; die verwendeten Faust-Bibliotheken haben eigene
+  (überwiegend freizügige) Lizenzen, die im Kopf jeder Bibliotheksfunktion stehen.
+
+Vor einer Veröffentlichung in `CMakeLists.txt` anpassen: `COMPANY_NAME`, `BUNDLE_ID`,
+`PLUGIN_MANUFACTURER_CODE` und `PLUGIN_CODE`.

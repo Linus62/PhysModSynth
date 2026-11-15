@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<magic>
+  <Styles>
+    <Style name="default">
+      <Nodes/>
+      <Classes>
+        <panel background-color="FF22262E" border="0" radius="8" margin="4" padding="8"
+               caption-color="FF8E96A3" caption-size="18"/>
+        <plain background-color="00000000" border="0" margin="0" padding="0" radius="0"/>
+        <plot-view background-color="FF14171C" border="0" radius="8" margin="4" padding="6"
+                   display="contents"/>
+      </Classes>
+      <Types>
+        <Slider border="0" background-color="00000000" lookAndFeel="FoleysFinest"
+                slider-textbox="textbox-below" rotary-fill="FFE0A030" rotary-outline="FF3A404B"
+                slider-thumb="FFF2F2F2" slider-text="FFD8DCE2" slider-text-outline="00000000"
+                slider-text-background="00000000" caption-color="FFD8DCE2" caption-size="18"/>
+        <ComboBox border="0" background-color="00000000" lookAndFeel="FoleysFinest"
+                  combo-background="FF2E333D" combo-text="FFF2F2F2" combo-outline="FF3A404B"
+                  combo-arrow="FFE0A030" combo-menu-background="FF22262E" combo-menu-text="FFD8DCE2"
+                  combo-menu-background-highlight="FFE0A030" combo-menu-text-highlight="FF14171C"/>
+        <ToggleButton border="0" background-color="00000000" lookAndFeel="FoleysFinest"
+                      toggle-text="FFD8DCE2" toggle-tick="FFE0A030"/>
+        <Label border="0" background-color="00000000" label-text="FFF2F2F2"/>
+        <Plot border="0" margin="0" padding="0" radius="0" background-color="00000000"/>
+        <Meter border="0" lookAndFeel="FoleysFinest"/>
+      </Types>
+      <Palettes>
+        <default/>
+      </Palettes>
+    </Style>
+  </Styles>
+  <View id="root" display="flexbox" flex-direction="column" background-color="FF191C22"
+        resizable="1" resize-corner="1" width="900" height="600" min-width="760"
+        min-height="500" border="0" padding="6" margin="0" radius="0">
+    <View class="panel" flex-grow="0" height="56" min-height="56" max-height="56" padding="4">
+      <Label text="PhysModSynth" font-size="20" max-width="180" justification="centred-left"
+             label-text="FFE0A030" margin="0" padding="0"/>
+      <PresetBar class="plain" lookAndFeel="FoleysFinest" flex-grow="3"/>
+    </View>
+    <View class="plain" flex-grow="3">
+      <View class="panel" caption="Resonator" flex-direction="column" flex-grow="3">
+        <ComboBox parameter="model" max-height="34" margin="2" padding="0"/>
+        <ResonatorPanel class="plain" lookAndFeel="FoleysFinest" knob-fill="FFE0A030"
+                        knob-outline="FF3A404B" knob-thumb="FFF2F2F2" knob-text="FFD8DCE2"/>
+      </View>
+      <View class="panel" caption="Output" flex-direction="column" flex-grow="1"
+            max-width="190">
+        <Slider parameter="masterGain" caption="Gain" slider-type="rotary"/>
+        <ComboBox parameter="mpe" max-height="30" margin="2" padding="0"/>
+        <Slider parameter="bendRange" caption="MPE Bend Range" slider-type="inc-dec-buttons"
+                caption-size="14" max-height="62"/>
+      </View>
+    </View>
+    <View class="plain" flex-grow="2">
+      <View class="plot-view" caption="Signal" caption-color="FF8E96A3" caption-size="18"
+            flex-grow="5">
+        <Plot source="spectrum" plot-color="FF4C8DD6" plot-fill-color="304C8DD6" plot-decay="0.6"/>
+        <Plot source="waveform" plot-color="FFE0A030" plot-fill-color="00000000"/>
+      </View>
+      <Meter source="output" class="panel" max-width="48" bar-background-color="FF14171C"
+             bar-fill-color="FFE0A030" outline-color="00000000" tickmark-color="FF8E96A3"/>
+    </View>
+    <KeyboardComponent class="plain" flex-grow="0" height="72" min-height="72" max-height="72"
+                       margin="4"/>
+  </View>
+</magic>

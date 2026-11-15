@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PhysModPreset name="Wood Bar" version="1" model="Modal">
+  <Param id="masterGain" value="-6"/>
+  <Param id="Modal_decay" value="0.9"/>
+  <Param id="Modal_inharmonicity" value="1"/>
+  <Param id="Modal_hf_damping" value="0.85"/>
+  <Param id="Modal_hardness" value="0.45"/>
+  <Param id="Modal_rub" value="0"/>
+</PhysModPreset>

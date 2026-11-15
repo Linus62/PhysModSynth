@@ -1,0 +1,38 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Standalone (Debug)",
+      "type": "cppvsdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/build/PhysModSynth_artefacts/Debug/Standalone/PhysModSynth.exe",
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "Build: Debug",
+      "console": "internalConsole"
+    },
+    {
+      "name": "VST3 in JUCE AudioPluginHost (Debug)",
+      "type": "cppvsdbg",
+      "request": "launch",
+      // Pfad anpassen: AudioPluginHost liegt in JUCE/extras und muss einmalig gebaut werden
+      "program": "C:/Tools/AudioPluginHost/AudioPluginHost.exe",
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "Build: Debug"
+    },
+    {
+      "name": "An laufenden Prozess anhaengen (z.B. DAW)",
+      "type": "cppvsdbg",
+      "request": "attach",
+      "processId": "${command:pickProcess}"
+    },
+    {
+      "name": "Test: Resonatoren (Debug)",
+      "type": "cppvsdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/build/Debug/ResonatorTest.exe",
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "Build: Debug",
+      "console": "integratedTerminal"
+    }
+  ]
+}

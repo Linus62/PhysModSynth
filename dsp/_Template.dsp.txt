@@ -1,0 +1,32 @@
+// =============================================================================
+// Vorlage fuer einen neuen Resonator
+//
+//   1. Datei kopieren nach  dsp/<Name>.dsp   (Name ohne Leer-/Sonderzeichen)
+//   2. In CMakeLists.txt den Namen bei pms_add_resonators(...) HINTEN anhaengen
+//      (zweimal: beim Plugin und beim ResonatorTest)
+//   3. Neu bauen - das Modell erscheint in der Auswahl, die Regler als Knoepfe
+// =============================================================================
+declare name "Mein Modell";                  // Anzeigename in der Resonator-Auswahl
+declare description "Kurzbeschreibung";      // Zeile unter der Auswahl
+
+import("stdfaust.lib");
+v = library("voice.lib");                    // v.freq, v.gain, v.gate, v.pressure, v.timbre
+
+// Jeder Regler hier wird automatisch Plugin-Parameter + Drehknopf.
+//   [unit:s]       Einheit in der Wertanzeige
+//   [scale:log]    logarithmischer Regelweg (min muss > 0 sein)
+//   [tooltip:...]  Hilfetext
+// Achtung bei si.smoo: der Glaetter startet bei 0. Fuer Werte, die beim Anschlag
+// sofort stimmen muessen (Ausklingzeit, Rueckkopplung), NICHT glaetten.
+decay = hslider("Decay [unit:s][scale:log]", 2, 0.1, 10, 0.01);
+tone  = hslider("Tone [tooltip:Klangfarbe der Anregung]", 0.5, 0, 1, 0.001) : si.smoo;
+
+// Anregung: kurzer Impuls beim Anschlag + Daueranregung ueber den Druck
+excitation = no.noise * (en.ar(0.001, 0.01, v.gate) * v.gain + 0.02 * v.pressure)
+           : fi.lowpass(1, 500 + 8000 * tone);
+
+// Resonator: hier ein einzelner Eigenmodus - ersetze ihn durch dein Modell
+// (Bausteine fuer Wellenleiter, Rohre, Membranen usw. liefert physmodels.lib, Praefix pm.)
+process = excitation : pm.modeFilter(v.freq, decay, 0.1);
+
+// Ein Ausgang = mono (wird auf beide Kanaele gelegt), zwei Ausgaenge = stereo.

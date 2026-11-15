@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PhysModPreset name="Glass Bell" version="1" model="Modal">
+  <Param id="masterGain" value="-8"/>
+  <Param id="Modal_decay" value="8"/>
+  <Param id="Modal_inharmonicity" value="0.8"/>
+  <Param id="Modal_hf_damping" value="0.15"/>
+  <Param id="Modal_hardness" value="0.85"/>
+  <Param id="Modal_rub" value="0"/>
+</PhysModPreset>

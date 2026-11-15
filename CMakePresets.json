@@ -1,0 +1,28 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 22, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "default",
+      "displayName": "Standard (Visual Studio unter Windows)",
+      "description": "Unter Windows waehlt CMake automatisch den neuesten installierten Visual-Studio-Generator.",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "debug",   "displayName": "Debug (mit GUI-Editor)", "configurePreset": "default", "configuration": "Debug" },
+    { "name": "release", "displayName": "Release",                "configurePreset": "default", "configuration": "Release" }
+  ],
+  "testPresets": [
+    {
+      "name": "default",
+      "displayName": "Alle Tests",
+      "configurePreset": "default",
+      "configuration": "Debug",
+      "output": { "outputOnFailure": true }
+    }
+  ]
+}

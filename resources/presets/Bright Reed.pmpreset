@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PhysModPreset name="Bright Reed" version="1" model="Tube">
+  <Param id="masterGain" value="-10"/>
+  <Param id="Tube_reed_stiffness" value="0.8"/>
+  <Param id="Tube_bell_damping" value="0.1"/>
+  <Param id="Tube_breath_noise" value="0.05"/>
+  <Param id="Tube_attack" value="0.01"/>
+  <Param id="Tube_release" value="0.05"/>
+</PhysModPreset>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PhysModPreset name="Steel Harp" version="1" model="String">
+  <Param id="masterGain" value="-6"/>
+  <Param id="String_decay" value="9"/>
+  <Param id="String_brightness" value="0.92"/>
+  <Param id="String_pluck_position" value="0.08"/>
+  <Param id="String_bow" value="0"/>
+  <Param id="String_release" value="1.2"/>
+</PhysModPreset>
