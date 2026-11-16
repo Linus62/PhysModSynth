@@ -1,4 +1,4 @@
-# PhysModSynth
+| UI | [foleys_gui_magic](https://github.com/ffAudio/foleys_gui_magic) (BSD-3): Layout als XML, im Debug-Build live editierbar; Drehknöpfe, Schieber, Oszilloskop, Spektrum, Pegelanzeige; dazu eine animierte Darstellung des Resonators |# PhysModSynth
 
 Grundgerüst für einen polyphonen Physical-Modeling-Synthesizer als VST3-Plugin
 (plus Standalone-Programm zum Entwickeln).
@@ -14,8 +14,17 @@ Grundgerüst für einen polyphonen Physical-Modeling-Synthesizer als VST3-Plugin
 | Presets | XML-Dateien, Werks-Presets einkompiliert, User-Presets im Benutzerordner |
 | Entwicklung | VS Code mit CMake Tools, Tasks und Debug-Konfigurationen in `.vscode/` |
 
-Enthalten sind drei Beispiel-Resonatoren: **Saite** (Wellenleiter, gezupft/gestrichen),
-**Röhre** (Klarinetten-Wellenleiter mit Rohrblatt) und **Modal** (Stab/Glocke aus 8 Eigenmoden).
+Enthalten sind fünf Resonatoren, jeder mit eigenen Reglern und eigener animierter Darstellung:
+
+| Modell | Datei | Prinzip |
+|---|---|---|
+| **Saite** | `String.dsp` | Wellenleiter, gezupft oder gestrichen |
+| **Klarinette** | `Tube.dsp` | zylindrisches Rohr mit Rohrblatt – nur ungerade Teiltöne |
+| **Modal** | `Modal.dsp` | Stab/Glocke aus 8 Eigenmoden |
+| **Flöte** | `Flute.dsp` | beidseitig offenes Rohr, angeblasen über einen Luftstrahl |
+| **Saxophon** | `Sax.dsp` | konisches Rohr mit Rohrblatt – alle Teiltöne |
+
+Bei den drei Blasinstrumenten ist der Druck (MPE-Z bzw. Anschlagstärke/Aftertouch) der Atem.
 
 ---
 
@@ -89,7 +98,7 @@ PhysModSynth/
 ├─ cmake/Resonators.cmake    Faust → C++ und Erzeugung der Modell-Registry
 ├─ dsp/
 │  ├─ voice.lib              gemeinsame Stimmen-Schnittstelle (freq, gain, gate, pressure, timbre)
-│  ├─ String.dsp  Tube.dsp  Modal.dsp
+│  ├─ String.dsp  Tube.dsp  Modal.dsp  Flute.dsp  Sax.dsp
 │  ├─ _Template.dsp.txt      Vorlage für neue Modelle
 │  ├─ faust_arch.h           minimale Faust-Architekturdatei
 │  └─ generated/             von Faust erzeugter C++-Code (eingecheckt)
@@ -98,10 +107,13 @@ PhysModSynth/
 │  ├─ dsp/FaustResonator.h   Adapter Faust-Klasse → Resonator, liest Parameter + Metadaten aus
 │  ├─ synth/ResonatorVoice   MPE-Stimme: Note/Druck/Timbre/Bend → Resonator, Ausklang-Erkennung
 │  ├─ synth/SynthEngine      16 Stimmen, MPE-/Legacy-Umschaltung, Master-Gain
+│  ├─ synth/Effects          Chorus → Delay → Reverb → Pan auf der Summe der Stimmen
 │  ├─ Parameters             alle Plugin-Parameter (global + automatisch je Modell)
 │  ├─ presets/PresetManager  Laden/Speichern/Löschen, Werks- und User-Presets
 │  ├─ ui/PresetBar           Preset-Leiste
+│  ├─ ui/ResonatorView       animierte Darstellung des gewählten Modells (Saiten, Rohr, Stab)
 │  ├─ ui/ResonatorPanel      Drehknöpfe des gewählten Modells (automatisch erzeugt)
+│  ├─ ui/FaustCodeView       Knopf „Faust Code“: zeigt den Quelltext des gewählten Modells (nur lesen)
 │  └─ PluginProcessor        verbindet alles, registriert die UI-Komponenten
 ├─ resources/
 │  ├─ magic.xml              GUI-Layout und Farben
@@ -111,13 +123,20 @@ PhysModSynth/
    └─ PluginTest.cpp         ganzes Plugin: MIDI/MPE → Audio, Presets, DAW-Zustand
 ```
 
+`PluginTest --snapshots <Ordner>` speichert statt der Tests je Resonator ein Bild des GUIs
+(so ist `docs/screenshot.png` entstanden).
+
 Signalfluss:
 
 ```
-MIDI/MPE ─► juce::MPESynthesiser ─► 16 × ResonatorVoice ─► Σ ─► Master-Gain ─► Ausgang
-                                        │                              │
-                 Parameter (APVTS) ─────┘                Oszilloskop / Spektrum / Meter
+MIDI/MPE ─► juce::MPESynthesiser ─► 16 × ResonatorVoice ─► Σ ─► Effekte ─► Master-Gain ─► Ausgang
+                                        │  (Spread)          (Chorus, Delay,        │
+                 Parameter (APVTS) ─────┘                     Reverb, Pan)   Oszilloskop / Spektrum / Meter
 ```
+
+Die Effekte arbeiten auf der Summe aller Stimmen; steht ein Mix-Regler auf 0, wird der Effekt
+übersprungen. **Spread** verteilt die Stimmen nach Tonhöhe im Stereobild (tief links, hoch rechts),
+**Pan** verschiebt das Ganze. Alle Effekt-Parameter landen in den Presets.
 
 Jede Stimme hält von **jedem** Modell eine fertig initialisierte Instanz. Das gewählte Modell wird
 beim Anschlag festgelegt; ein Wechsel braucht deshalb keine Speicherallokation im Audio-Thread,
@@ -127,16 +146,16 @@ und bereits klingende Noten klingen mit ihrem alten Modell aus.
 
 ## 4. Einen neuen Resonator hinzufügen
 
-1. `dsp/_Template.dsp.txt` nach `dsp/Flute.dsp` kopieren und das Modell schreiben.
+1. `dsp/_Template.dsp.txt` nach `dsp/Brass.dsp` kopieren und das Modell schreiben.
 2. In `CMakeLists.txt` den Namen **hinten** anhängen – an beiden Stellen:
 
    ```cmake
-   pms_add_resonators(PhysModSynth  String Tube Modal Flute)
+   pms_add_resonators(PhysModSynth  String Tube Modal Flute Sax Brass)
    ...
-   pms_add_resonators(ResonatorTest String Tube Modal Flute)
+   pms_add_resonators(ResonatorTest String Tube Modal Flute Sax Brass)
    ```
 3. Bauen. Fertig: Das Modell steht in der Auswahl, seine Regler sind automatisierbare
-   Plugin-Parameter (`Flute_<regler>`), haben Drehknöpfe im UI und landen in den Presets.
+   Plugin-Parameter (`Brass_<regler>`), haben Drehknöpfe im UI und landen in den Presets.
    Der Test prüft das neue Modell automatisch mit.
 
 Regeln für `.dsp`-Dateien:
@@ -144,6 +163,8 @@ Regeln für `.dsp`-Dateien:
 - Die fünf Regler aus `voice.lib` setzt der C++-Code pro Stimme; **alle anderen** `hslider`/`nentry`
   werden Plugin-Parameter. Metadaten: `[unit:s]`, `[scale:log]`, `[tooltip:…]`.
 - Ein Ausgang = mono, zwei = stereo. Keine Eingänge.
+- `declare visual "…";` wählt die animierte Darstellung: `string`, `clarinet`, `flute`, `sax` oder `modal`.
+  Ohne Angabe erscheint eine schlichte Welle. Neue Bilder kommen in `source/ui/ResonatorView.cpp` dazu.
 - Das Modell muss von selbst ausklingen, wenn `gate` = 0 und `pressure` = 0 – die Stimme wird
   freigegeben, sobald sie 50 ms lang unter −80 dB liegt.
 - Vorsicht mit `si.smoo` auf Werten, die beim Anschlag sofort stimmen müssen (siehe Vorlage).
@@ -168,7 +189,7 @@ Farben ändern, mit *File → Save* zurück nach `magic.xml` schreiben, neu baue
 
 Verfügbare Elemente: `View` (Flexbox-Container), `Slider` (rotary, linear, …), `ComboBox`,
 `ToggleButton`, `TextButton`, `Label`, `Plot`, `Meter`, `XYDragComponent`, `KeyboardComponent`,
-`MidiLearn` sowie die beiden eigenen: `PresetBar` und `ResonatorPanel`.
+`MidiLearn` sowie die vier eigenen: `PresetBar`, `ResonatorView`, `ResonatorPanel` und `FaustCodeButton`.
 
 - Globale Parameter bindest du mit `parameter="…"` an ein Element.
 - Datenquellen für Plots sind `waveform`, `spectrum` (beide `Plot`) und `output` (`Meter`).

@@ -64,10 +64,13 @@ target_sources(PhysModSynth PRIVATE
     source/Parameters.cpp
     source/PluginProcessor.cpp
     source/presets/PresetManager.cpp
+    source/synth/Effects.cpp
     source/synth/ResonatorVoice.cpp
     source/synth/SynthEngine.cpp
+    source/ui/FaustCodeView.cpp
     source/ui/PresetBar.cpp
-    source/ui/ResonatorPanel.cpp)
+    source/ui/ResonatorPanel.cpp
+    source/ui/ResonatorView.cpp)
 
 target_include_directories(PhysModSynth PRIVATE source)
 
@@ -79,16 +82,24 @@ target_include_directories(PhysModSynth PRIVATE source)
 pms_add_resonators(PhysModSynth
     String
     Tube
-    Modal)
+    Modal
+    Flute
+    Sax)
 
 # ------------------------------------------------------------------------------
-# Einkompilierte Ressourcen: GUI-Layout und Werks-Presets
+# Einkompilierte Ressourcen: GUI-Layout, Werks-Presets und Faust-Quelltexte
 # ------------------------------------------------------------------------------
 file(GLOB PMS_FACTORY_PRESETS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/resources/presets/*.pmpreset")
 
+# Faust-Quelltexte fuer die Code-Anzeige im GUI (ui/FaustCodeView)
+file(GLOB PMS_FAUST_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/dsp/*.dsp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/dsp/*.lib")
+
 juce_add_binary_data(PhysModSynthData SOURCES
     resources/magic.xml
-    ${PMS_FACTORY_PRESETS})
+    ${PMS_FACTORY_PRESETS}
+    ${PMS_FAUST_SOURCES})
 
 target_compile_definitions(PhysModSynth PUBLIC
     JUCE_WEB_BROWSER=0
@@ -121,7 +132,7 @@ if (PMS_BUILD_TESTS)
 
     # 1. Nur die DSP-Schicht (ohne JUCE): Stabilitaet, Pegel und Stimmung jedes Modells
     add_executable(ResonatorTest tests/RenderTest.cpp)
-    pms_add_resonators(ResonatorTest String Tube Modal)
+    pms_add_resonators(ResonatorTest String Tube Modal Flute Sax)
     add_test(NAME Resonators COMMAND ResonatorTest)
 
     # 2. Das ganze Plugin: MIDI/MPE hinein, Audio heraus, Presets, DAW-Zustand

@@ -150,6 +150,7 @@ public:
         type.id = std::move (id);
         type.name = ui.globalMeta.count ("name") ? ui.globalMeta["name"] : type.id;
         type.description = ui.globalMeta["description"];
+        type.visual = ui.globalMeta["visual"];
 
         for (auto& e : ui.entries)
         {

@@ -1,5 +1,6 @@
-declare name "Roehre";
-declare description "Zylindrische Roehre mit Rohrblatt (Klarinetten-Wellenleiter)";
+declare name "Klarinette";
+declare description "Klarinette: zylindrisches Rohr mit Rohrblatt (nur ungerade Teiltoene)";
+declare visual "clarinet";
 
 import("stdfaust.lib");
 v = library("voice.lib");

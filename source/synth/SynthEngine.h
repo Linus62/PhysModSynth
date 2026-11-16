@@ -1,8 +1,12 @@
 #pragma once
 
+#include "Effects.h"
 #include "ResonatorVoice.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
+
+#include <array>
+#include <span>
 
 namespace pms
 {
@@ -17,15 +21,20 @@ public:
 
     void prepare (double sampleRate, int maxBlockSize);
 
-    /** Addiert die Stimmen in den (vorher geloeschten) Buffer und wendet den Master-Gain an. */
+    /** Addiert die Stimmen in den (vorher geloeschten) Buffer, dann Effekte und Master-Gain. */
     void process (juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& midi);
+
+    /** Zustand der Stimmen fuer die animierte Darstellung im GUI. */
+    std::span<const VoiceMonitor> getVoiceMonitors() const   { return monitors; }
 
 private:
     void updateMidiMode (bool force);
 
     SharedVoiceState shared;
+    std::array<VoiceMonitor, numVoices> monitors;
     juce::MPESynthesiser synth;
     std::vector<ResonatorVoice*> voices;
+    Effects effects;
 
     std::atomic<float>* bendRange = nullptr;
     std::atomic<float>* masterGain = nullptr;

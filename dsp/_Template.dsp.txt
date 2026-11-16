@@ -8,6 +8,7 @@
 // =============================================================================
 declare name "Mein Modell";                  // Anzeigename in der Resonator-Auswahl
 declare description "Kurzbeschreibung";      // Zeile unter der Auswahl
+declare visual "string";                     // Animation: string, clarinet, flute, sax, modal (weglassen = schlichte Welle)
 
 import("stdfaust.lib");
 v = library("voice.lib");                    // v.freq, v.gain, v.gate, v.pressure, v.timbre

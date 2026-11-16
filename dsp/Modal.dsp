@@ -1,5 +1,6 @@
 declare name "Modal";
 declare description "Modaler Resonator: Stab / Glocke / Platte aus 8 Eigenmoden";
+declare visual "modal";
 
 import("stdfaust.lib");
 v = library("voice.lib");

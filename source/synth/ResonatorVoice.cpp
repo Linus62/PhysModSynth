@@ -3,7 +3,8 @@
 namespace pms
 {
 
-ResonatorVoice::ResonatorVoice (const SharedVoiceState& sharedState) : shared (sharedState)
+ResonatorVoice::ResonatorVoice (const SharedVoiceState& sharedState, VoiceMonitor& monitorToUse)
+    : shared (sharedState), monitor (monitorToUse)
 {
     for (const auto& type : getResonatorTypes())
         models.push_back (type.create());
@@ -19,6 +20,8 @@ void ResonatorVoice::prepare (double sampleRate)
 
     active = nullptr;
     keyDown = false;
+    monitor.model.store (-1, std::memory_order_relaxed);
+    monitor.level.store (0.0f, std::memory_order_relaxed);
 }
 
 //==============================================================================
@@ -33,9 +36,15 @@ void ResonatorVoice::noteStarted()
     keyDown = true;
     silentSamples = 0;
 
+    // Stereo-Position wie am Klavier: tiefe Toene links, hohe rechts (Mitte = c')
+    notePan = juce::jlimit (-1.0f, 1.0f, (float) (getCurrentlyPlayingNote().initialNote - 60) / 30.0f);
+
     active->setGain (velocity);
     updateNoteControls();
     active->setGate (true);
+
+    monitor.model.store ((int) activeIndex, std::memory_order_relaxed);
+    monitor.noteOns.fetch_add (1, std::memory_order_relaxed);
 }
 
 void ResonatorVoice::noteStopped (bool allowTailOff)
@@ -77,12 +86,21 @@ void ResonatorVoice::updateNoteControls()
     active->setTimbre (note.timbre.asUnsignedFloat());
 
     const auto pressure = note.pressure.asUnsignedFloat();
-    const bool mpe = shared.mpe->load() > 0.5f;
+    // Druck pro Note gibt es nur im MPE-Modus und dort nur auf den Noten-Kanaelen (2-16).
+    // Das Bildschirm-Keyboard und einfache Keyboards senden auf Kanal 1 (MPE-Master-Kanal).
+    const bool mpe = shared.mpe->load() > 0.5f && note.midiChannel != 1;
 
-    // Ohne MPE gibt es keinen kontinuierlichen Druck pro Note. Damit druckgesteuerte
-    // Modelle (Roehre) trotzdem klingen, uebernimmt die Anschlagstaerke diese Rolle;
-    // Aftertouch kann den Wert danach noch erhoehen.
-    active->setPressure (mpe ? pressure : (keyDown ? juce::jmax (velocity, pressure) : 0.0f));
+    // Ohne Druck pro Note blieben die Blasinstrumente stumm (der Druck ist der Atem).
+    // Dann uebernimmt die Anschlagstaerke diese Rolle; Aftertouch kann den Wert
+    // danach noch erhoehen.
+    const auto effectivePressure = mpe ? pressure : (keyDown ? juce::jmax (velocity, pressure) : 0.0f);
+    active->setPressure (effectivePressure);
+
+    monitor.frequency.store ((float) note.getFrequencyInHertz(), std::memory_order_relaxed);
+    monitor.channel.store (note.midiChannel, std::memory_order_relaxed);
+    monitor.note.store (note.initialNote, std::memory_order_relaxed);
+    monitor.timbre.store (note.timbre.asUnsignedFloat(), std::memory_order_relaxed);
+    monitor.pressure.store (effectivePressure, std::memory_order_relaxed);
 }
 
 //==============================================================================
@@ -98,10 +116,19 @@ void ResonatorVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, in
         active->setParam (i, params[(size_t) i]->load (std::memory_order_relaxed));
 
     if (! keyDown)
+    {
         active->setPressure (0.0f);
+        monitor.pressure.store (0.0f, std::memory_order_relaxed);
+    }
 
     const int modelChannels = juce::jmin (2, active->getNumOutputs());
     float* pointers[2] = { scratch[0], scratch[modelChannels > 1 ? 1 : 0] };
+
+    // gleiche Leistung in jeder Position, in der Mitte unveraendert (Faktor 1)
+    const auto angle = (notePan * shared.spread->load (std::memory_order_relaxed) + 1.0f) * juce::MathConstants<float>::pi * 0.25f;
+    const bool stereoOut = outputBuffer.getNumChannels() > 1;
+    const float panGains[2] = { stereoOut ? std::cos (angle) * juce::MathConstants<float>::sqrt2 : 1.0f,
+                                stereoOut ? std::sin (angle) * juce::MathConstants<float>::sqrt2 : 1.0f };
 
     while (numSamples > 0)
     {
@@ -123,8 +150,10 @@ void ResonatorVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, in
             return;
         }
 
+        monitor.level.store (peak, std::memory_order_relaxed);
+
         for (int ch = 0; ch < outputBuffer.getNumChannels(); ++ch)
-            outputBuffer.addFrom (ch, startSample, pointers[juce::jmin (ch, 1)], n);
+            outputBuffer.addFrom (ch, startSample, pointers[juce::jmin (ch, 1)], n, panGains[juce::jmin (ch, 1)]);
 
         // Ausklang: Stimme freigeben, sobald sie nach dem Loslassen still ist
         if (! keyDown)
@@ -146,6 +175,8 @@ void ResonatorVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, in
 void ResonatorVoice::finish()
 {
     active = nullptr;
+    monitor.model.store (-1, std::memory_order_relaxed);
+    monitor.level.store (0.0f, std::memory_order_relaxed);
     clearCurrentNote();
 }
 

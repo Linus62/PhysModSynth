@@ -7,6 +7,9 @@
       <Classes>
         <panel background-color="FF22262E" border="0" radius="8" margin="4" padding="8"
                caption-color="FF8E96A3" caption-size="18"/>
+        <fx background-color="FF22262E" border="0" radius="8" margin="4" padding="4"
+            caption-color="FF8E96A3" caption-size="16"/>
+        <fx-knob caption-size="13" caption-color="FFD8DCE2" slider-type="rotary" margin="0" padding="0"/>
         <plain background-color="00000000" border="0" margin="0" padding="0" radius="0"/>
         <plot-view background-color="FF14171C" border="0" radius="8" margin="4" padding="6"
                    display="contents"/>
@@ -32,17 +35,23 @@
     </Style>
   </Styles>
   <View id="root" display="flexbox" flex-direction="column" background-color="FF191C22"
-        resizable="1" resize-corner="1" width="900" height="600" min-width="760"
-        min-height="500" border="0" padding="6" margin="0" radius="0">
+        resizable="1" resize-corner="1" width="900" height="900" min-width="760"
+        min-height="790" border="0" padding="6" margin="0" radius="0">
     <View class="panel" flex-grow="0" height="56" min-height="56" max-height="56" padding="4">
       <Label text="PhysModSynth" font-size="20" max-width="180" justification="centred-left"
              label-text="FFE0A030" margin="0" padding="0"/>
       <PresetBar class="plain" lookAndFeel="FoleysFinest" flex-grow="3"/>
     </View>
-    <View class="plain" flex-grow="3">
+    <View class="plain" flex-grow="5">
       <View class="panel" caption="Resonator" flex-direction="column" flex-grow="3">
-        <ComboBox parameter="model" max-height="34" margin="2" padding="0"/>
-        <ResonatorPanel class="plain" lookAndFeel="FoleysFinest" knob-fill="FFE0A030"
+        <View class="plain" flex-grow="0" height="34" min-height="30" max-height="34">
+          <ComboBox parameter="model" margin="2" padding="0" flex-grow="6"/>
+          <FaustCodeButton class="plain" lookAndFeel="FoleysFinest" margin="2" max-width="110"
+                           button-color="FF2E333D" button-on-color="FFE0A030" button-off-text="FFD8DCE2"
+                           button-on-text="FF14171C"/>
+        </View>
+        <ResonatorView class="plain" flex-grow="1" min-height="100"/>
+        <ResonatorPanel class="plain" flex-grow="1" min-height="130" lookAndFeel="FoleysFinest" knob-fill="FFE0A030"
                         knob-outline="FF3A404B" knob-thumb="FFF2F2F2" knob-text="FFD8DCE2"/>
       </View>
       <View class="panel" caption="Output" flex-direction="column" flex-grow="1"
@@ -53,7 +62,28 @@
                 caption-size="14" max-height="62"/>
       </View>
     </View>
-    <View class="plain" flex-grow="2">
+    <View class="plain" flex-grow="0" height="128" min-height="128" max-height="128">
+      <View class="fx" caption="Stereo" flex-grow="2">
+        <Slider class="fx-knob" parameter="pan" caption="Pan"/>
+        <Slider class="fx-knob" parameter="spread" caption="Spread"/>
+      </View>
+      <View class="fx" caption="Chorus" flex-grow="3">
+        <Slider class="fx-knob" parameter="chorusRate" caption="Rate"/>
+        <Slider class="fx-knob" parameter="chorusDepth" caption="Depth"/>
+        <Slider class="fx-knob" parameter="chorusMix" caption="Mix"/>
+      </View>
+      <View class="fx" caption="Delay" flex-grow="3">
+        <Slider class="fx-knob" parameter="delayTime" caption="Time"/>
+        <Slider class="fx-knob" parameter="delayFeedback" caption="Feedback"/>
+        <Slider class="fx-knob" parameter="delayMix" caption="Mix"/>
+      </View>
+      <View class="fx" caption="Reverb" flex-grow="3">
+        <Slider class="fx-knob" parameter="reverbSize" caption="Size"/>
+        <Slider class="fx-knob" parameter="reverbDamping" caption="Damping"/>
+        <Slider class="fx-knob" parameter="reverbMix" caption="Mix"/>
+      </View>
+    </View>
+    <View class="plain" flex-grow="3">
       <View class="plot-view" caption="Signal" caption-color="FF8E96A3" caption-size="18"
             flex-grow="5">
         <Plot source="spectrum" plot-color="FF4C8DD6" plot-fill-color="304C8DD6" plot-decay="0.6"/>
@@ -62,7 +92,7 @@
       <Meter source="output" class="panel" max-width="48" bar-background-color="FF14171C"
              bar-fill-color="FFE0A030" outline-color="00000000" tickmark-color="FF8E96A3"/>
     </View>
-    <KeyboardComponent class="plain" flex-grow="0" height="72" min-height="72" max-height="72"
+    <KeyboardComponent class="plain" flex-grow="0" height="110" min-height="110" max-height="110"
                        margin="4"/>
   </View>
 </magic>

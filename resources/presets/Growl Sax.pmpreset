@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PhysModPreset name="Growl Sax" version="1" model="Sax">
+  <Param id="masterGain" value="-9"/>
+  <Param id="Sax_reed_stiffness" value="0.6"/>
+  <Param id="Sax_mouthpiece" value="0.18"/>
+  <Param id="Sax_bell_damping" value="0.25"/>
+  <Param id="Sax_growl" value="0.45"/>
+  <Param id="Sax_attack" value="0.025"/>
+  <Param id="Sax_release" value="0.08"/>
+</PhysModPreset>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PhysModPreset name="Breathy Flute" version="1" model="Flute">
+  <Param id="masterGain" value="-8"/>
+  <Param id="Flute_embouchure" value="0.5"/>
+  <Param id="Flute_brightness" value="0.5"/>
+  <Param id="Flute_breath_noise" value="0.6"/>
+  <Param id="Flute_vibrato" value="0.3"/>
+  <Param id="Flute_attack" value="0.07"/>
+  <Param id="Flute_release" value="0.15"/>
+</PhysModPreset>

@@ -38,6 +38,8 @@ public:
 
     juce::AudioProcessorValueTreeState& getParameters()   { return parameters; }
     pms::PresetManager& getPresetManager()                { return presetManager; }
+    std::span<const pms::VoiceMonitor> getVoiceMonitors() const   { return engine.getVoiceMonitors(); }
+    juce::MidiKeyboardState& getKeyboardState()           { return magicState.getKeyboardState(); }   // Bildschirm-Keyboard
 
 private:
     juce::AudioProcessorValueTreeState parameters;

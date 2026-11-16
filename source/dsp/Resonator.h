@@ -71,6 +71,7 @@ struct ResonatorType
     std::string id;            // stabil, wird in Presets gespeichert, z.B. "String"
     std::string name;          // Anzeigename, z.B. "Saite"
     std::string description;
+    std::string visual;        // Art der animierten Darstellung (ui/ResonatorView): "string", "clarinet", "flute", "sax", "modal"
     std::vector<ResonatorParam> params;
     std::function<std::unique_ptr<Resonator>()> create;
 };

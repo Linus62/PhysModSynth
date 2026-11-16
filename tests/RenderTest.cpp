@@ -15,6 +15,24 @@
 
 namespace
 {
+/** Leistung des Signals bei einer Frequenz (Hann-gefensterte DFT an einer Stelle). */
+double magnitudeAt (const std::vector<float>& x, double sampleRate, double f)
+{
+    const double pi = 3.14159265358979323846;
+    const auto n = x.size();
+    const double w = 2.0 * pi * f / sampleRate;
+    double re = 0.0, im = 0.0;
+
+    for (size_t i = 0; i < n; ++i)
+    {
+        const double hann = 0.5 - 0.5 * std::cos (2.0 * pi * (double) i / (double) (n - 1));
+        re += hann * x[i] * std::cos (w * (double) i);
+        im += hann * x[i] * std::sin (w * (double) i);
+    }
+
+    return re * re + im * im;
+}
+
 /** Sucht die Grundfrequenz als Spektralmaximum im Bereich +-60 Cent um den Erwartungswert
     (Hann-gefensterte DFT in 1-Cent-Schritten). Funktioniert auch fuer inharmonische Klaenge. */
 double estimatePitch (const std::vector<float>& x, double sampleRate, double expected)
@@ -26,17 +44,8 @@ double estimatePitch (const std::vector<float>& x, double sampleRate, double exp
     for (int cents = -60; cents <= 60; ++cents)
     {
         const double f = expected * std::pow (2.0, cents / 1200.0);
-        const double w = 2.0 * pi * f / sampleRate;
-        double re = 0.0, im = 0.0;
 
-        for (size_t i = 0; i < n; ++i)
-        {
-            const double hann = 0.5 - 0.5 * std::cos (2.0 * pi * (double) i / (double) (n - 1));
-            re += hann * x[i] * std::cos (w * (double) i);
-            im += hann * x[i] * std::sin (w * (double) i);
-        }
-
-        if (const double magnitude = re * re + im * im; magnitude > bestMagnitude)
+        if (const double magnitude = magnitudeAt (x, sampleRate, f); magnitude > bestMagnitude)
         {
             bestMagnitude = magnitude;
             bestFreq = f;
@@ -104,6 +113,18 @@ int main()
 
             std::printf ("  %7.2f Hz: peak %.3f, gemessen %8.2f Hz (%+6.1f Cent)  %s\n",
                          (double) f, (double) peak, pitch, cents, ok ? "OK" : "FEHLER");
+
+            // Zur Information: Pegel bei f/2 und den ersten sechs Teiltoenen (relativ zum staerksten)
+            const double ratios[7] = { 0.5, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0 };
+            double levels[7] {}, strongest = 1.0e-30;
+
+            for (int k = 0; k < 7; ++k)
+                strongest = std::max (strongest, levels[k] = magnitudeAt (tail, sampleRate, f * ratios[k]));
+
+            std::printf ("             f/2 %4.0f dB, Teiltoene 1-6:", 10.0 * std::log10 (levels[0] / strongest + 1.0e-12));
+            for (int k = 1; k < 7; ++k)
+                std::printf (" %4.0f", 10.0 * std::log10 (levels[k] / strongest + 1.0e-12));
+            std::printf (" dB\n");
         }
     }
 

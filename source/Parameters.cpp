@@ -59,6 +59,41 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
                                                                    juce::AudioParameterFloatAttributes().withLabel ("dB")));
     layout.add (std::move (global));
 
+    // ---- Effekte ----------------------------------------------------------------
+    // Alle Mix-Regler stehen auf 0: ohne Zutun klingt das Plugin wie ohne Effekte,
+    // und aeltere Presets (ohne diese Parameter) bleiben unveraendert.
+    auto fx = std::make_unique<juce::AudioProcessorParameterGroup> ("fx", "Effects", "|");
+
+    auto addFx = [&fx] (const juce::String& id, const juce::String& name, juce::NormalisableRange<float> range, float def, const juce::String& unit = {})
+    {
+        const int decimals = 2;
+        fx->addChild (std::make_unique<juce::AudioParameterFloat> (
+            juce::ParameterID { id, 1 }, name, range, def,
+            juce::AudioParameterFloatAttributes()
+                .withLabel (unit)
+                .withStringFromValueFunction ([decimals, unit] (float value, int) { return juce::String (value, decimals) + (unit.isEmpty() ? "" : " " + unit); })
+                .withValueFromStringFunction ([] (const juce::String& text) { return text.getFloatValue(); })));
+    };
+
+    const juce::NormalisableRange<float> unipolar (0.0f, 1.0f, 0.001f);
+    juce::NormalisableRange<float> delayRange (0.02f, 2.0f, 0.001f);
+    delayRange.setSkewForCentre (0.35f);
+    juce::NormalisableRange<float> rateRange (0.05f, 8.0f, 0.01f);
+    rateRange.setSkewForCentre (1.0f);
+
+    addFx (ids::pan,           "Pan",             { -1.0f, 1.0f, 0.001f }, 0.0f);
+    addFx (ids::spread,        "Spread",          unipolar, 0.0f);
+    addFx (ids::chorusRate,    "Chorus Rate",     rateRange, 0.8f, "Hz");
+    addFx (ids::chorusDepth,   "Chorus Depth",    unipolar, 0.3f);
+    addFx (ids::chorusMix,     "Chorus Mix",      unipolar, 0.0f);
+    addFx (ids::delayTime,     "Delay Time",      delayRange, 0.35f, "s");
+    addFx (ids::delayFeedback, "Delay Feedback",  { 0.0f, 0.95f, 0.001f }, 0.35f);
+    addFx (ids::delayMix,      "Delay Mix",       unipolar, 0.0f);
+    addFx (ids::reverbSize,    "Reverb Size",     unipolar, 0.6f);
+    addFx (ids::reverbDamping, "Reverb Damping",  unipolar, 0.4f);
+    addFx (ids::reverbMix,     "Reverb Mix",      unipolar, 0.0f);
+    layout.add (std::move (fx));
+
     // ---- je Resonator eine Parameter-Gruppe -------------------------------------
     for (const auto& type : types)
     {

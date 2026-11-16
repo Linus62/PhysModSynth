@@ -4,6 +4,8 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <atomic>
+
 namespace pms
 {
 
@@ -12,7 +14,22 @@ struct SharedVoiceState
 {
     std::atomic<float>* model = nullptr;                         // Index des gewaehlten Resonators
     std::atomic<float>* mpe = nullptr;                           // MIDI-Modus, > 0.5: MPE
+    std::atomic<float>* spread = nullptr;                        // 0..1: Stimmen nach Tonhoehe im Stereobild verteilen
     std::vector<std::vector<std::atomic<float>*>> modelParams;   // [Modell][Parameter]
+};
+
+/** Was eine Stimme gerade tut - vom Audio-Thread geschrieben, vom GUI gelesen
+    (animierte Darstellung in ui/ResonatorView). */
+struct VoiceMonitor
+{
+    std::atomic<int>   model { -1 };          // Index des klingenden Resonators, -1 = Stimme frei
+    std::atomic<int>   noteOns { 0 };         // zaehlt die Anschlaege (GUI erkennt daran einen neuen Anschlag)
+    std::atomic<float> frequency { 0.0f };    // Hz, inkl. Pitch-Bend
+    std::atomic<float> pressure { 0.0f };     // 0..1, wie er beim Modell ankommt
+    std::atomic<float> level { 0.0f };        // Spitzenpegel des letzten Blocks
+    std::atomic<int>   channel { 0 };         // MIDI-Kanal der Note (MPE: 2-16, Kanal 1 = Master)
+    std::atomic<int>   note { 0 };            // angeschlagene Taste (ohne Bend)
+    std::atomic<float> timbre { 0.5f };       // 0..1 (MPE-Y / CC74)
 };
 
 /** Eine polyphone Stimme. Haelt je Resonator-Typ eine fertig vorbereitete Instanz,
@@ -20,7 +37,7 @@ struct SharedVoiceState
 class ResonatorVoice final : public juce::MPESynthesiserVoice
 {
 public:
-    explicit ResonatorVoice (const SharedVoiceState& sharedState);
+    ResonatorVoice (const SharedVoiceState& sharedState, VoiceMonitor& monitorToUse);
 
     void prepare (double sampleRate);
 
@@ -41,11 +58,13 @@ private:
     static constexpr int scratchSize = 256;
 
     const SharedVoiceState& shared;
+    VoiceMonitor& monitor;
     std::vector<std::unique_ptr<Resonator>> models;     // eine Instanz pro Resonator-Typ
     Resonator* active = nullptr;
     size_t activeIndex = 0;
 
     float velocity = 0.0f;
+    float notePan = 0.0f;                               // -1..1 aus der Tonhoehe, wird mit "Spread" skaliert
     bool keyDown = false;
     int silentSamples = 0;
     int silenceLimit = 2400;

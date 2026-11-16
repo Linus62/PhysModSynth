@@ -1,5 +1,6 @@
 declare name "Saite";
 declare description "Gezupfte / gestrichene Saite (Wellenleiter nach Karplus-Strong)";
+declare visual "string";
 
 import("stdfaust.lib");
 v = library("voice.lib");

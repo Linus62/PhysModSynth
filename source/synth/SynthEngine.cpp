@@ -5,10 +5,11 @@
 namespace pms
 {
 
-SynthEngine::SynthEngine (juce::AudioProcessorValueTreeState& state)
+SynthEngine::SynthEngine (juce::AudioProcessorValueTreeState& state) : effects (state)
 {
     shared.model = state.getRawParameterValue (ids::model);
     shared.mpe = state.getRawParameterValue (ids::mpe);
+    shared.spread = state.getRawParameterValue (ids::spread);
     bendRange = state.getRawParameterValue (ids::bendRange);
     masterGain = state.getRawParameterValue (ids::masterGain);
 
@@ -24,7 +25,7 @@ SynthEngine::SynthEngine (juce::AudioProcessorValueTreeState& state)
 
     for (int i = 0; i < numVoices; ++i)
     {
-        auto* voice = new ResonatorVoice (shared);
+        auto* voice = new ResonatorVoice (shared, monitors[(size_t) i]);
         voices.push_back (voice);
         synth.addVoice (voice);     // synth uebernimmt den Besitz
     }
@@ -32,8 +33,10 @@ SynthEngine::SynthEngine (juce::AudioProcessorValueTreeState& state)
     synth.setVoiceStealingEnabled (true);
 }
 
-void SynthEngine::prepare (double sampleRate, int)
+void SynthEngine::prepare (double sampleRate, int maxBlockSize)
 {
+    effects.prepare (sampleRate, maxBlockSize);
+
     synth.setCurrentPlaybackSampleRate (sampleRate);
 
     for (auto* voice : voices)
@@ -76,6 +79,7 @@ void SynthEngine::process (juce::AudioBuffer<float>& buffer, const juce::MidiBuf
     updateMidiMode (false);
 
     synth.renderNextBlock (buffer, midi, 0, buffer.getNumSamples());
+    effects.process (buffer);
 
     gain.setTargetValue (juce::Decibels::decibelsToGain (masterGain->load()));
     gain.applyGain (buffer, buffer.getNumSamples());

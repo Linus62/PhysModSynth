@@ -2,8 +2,10 @@
 
 #include "BinaryData.h"
 #include "Parameters.h"
+#include "ui/FaustCodeView.h"
 #include "ui/PresetBar.h"
 #include "ui/ResonatorPanel.h"
+#include "ui/ResonatorView.h"
 
 namespace
 {
@@ -63,8 +65,10 @@ void PhysModSynthProcessor::initialiseBuilder (foleys::MagicGUIBuilder& builder)
     builder.registerJUCEFactories();
     builder.registerJUCELookAndFeels();
 
-    // Eigene Komponenten - in magic.xml als <PresetBar/> und <ResonatorPanel/> verwendbar
+    // Eigene Komponenten - in magic.xml als <PresetBar/>, <ResonatorView/> und <ResonatorPanel/> verwendbar
     builder.registerFactory ("PresetBar", &pms::PresetBarItem::factory);
+    builder.registerFactory ("FaustCodeButton", &pms::FaustCodeButtonItem::factory);
+    builder.registerFactory ("ResonatorView", &pms::ResonatorViewItem::factory);
     builder.registerFactory ("ResonatorPanel", &pms::ResonatorPanelItem::factory);
 }
 

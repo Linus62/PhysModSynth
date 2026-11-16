@@ -1,7 +1,7 @@
 /* ------------------------------------------------------------
-name: "Roehre"
-Code generated with Faust 2.70.3 (https://faust.grame.fr)
-Compilation options: -a /home/claude/PhysModSynth/dsp/faust_arch.h -lang cpp -i -ct 1 -cn FaustTube -es 1 -mcd 16 -mdd 1024 -mdy 33 -single -ftz 0
+name: "Klarinette"
+Code generated with Faust 2.88.0 (https://faust.grame.fr)
+Compilation options: -a dsp/faust_arch.h -lang cpp -i -fpga-mem-th 4 -ct 1 -cn FaustTube -es 1 -mcd 16 -mdd 1024 -mdy 33 -single -ftz 0
 ------------------------------------------------------------ */
 
 #ifndef  __FaustTube_H__
@@ -68,12 +68,12 @@ Compilation options: -a /home/claude/PhysModSynth/dsp/faust_arch.h -lang cpp -i 
 #define __export__
 
 // Version as a global string
-#define FAUSTVERSION "2.70.3"
+#define FAUSTVERSION "2.88.0"
 
 // Version as separated [major,minor,patch] values
 #define FAUSTMAJORVERSION 2
-#define FAUSTMINORVERSION 70
-#define FAUSTPATCHVERSION 3
+#define FAUSTMINORVERSION 88
+#define FAUSTPATCHVERSION 0
 
 // Use FAUST_API for code that is part of the external API but is also compiled in faust and libfaust
 // Use LIBFAUST_API for code that is compiled in faust and libfaust
@@ -115,22 +115,27 @@ struct FAUST_API Meta;
 
 struct FAUST_API dsp_memory_manager {
     
-    virtual ~dsp_memory_manager() {}
+    enum MemType { kInt32, kInt32_ptr, kFloat, kFloat_ptr, kDouble, kDouble_ptr, kQuad, kQuad_ptr, kFixedPoint, kFixedPoint_ptr, kObj, kObj_ptr, kSound, kSound_ptr };
+
+    virtual ~dsp_memory_manager() = default;
     
     /**
      * Inform the Memory Manager with the number of expected memory zones.
      * @param count - the number of expected memory zones
      */
-    virtual void begin(size_t /*count*/) {}
+    virtual void begin(size_t count) {}
     
     /**
      * Give the Memory Manager information on a given memory zone.
-     * @param size - the size in bytes of the memory zone
+     * @param name - the memory zone name
+     * @param type - the memory zone type (in MemType)
+     * @param size - the size in unit of the memory type of the memory zone
+     * @param size_bytes - the size in bytes of the memory zone
      * @param reads - the number of Read access to the zone used to compute one frame
      * @param writes - the number of Write access to the zone used to compute one frame
      */
-    virtual void info(size_t /*size*/, size_t /*reads*/, size_t /*writes*/) {}
-
+    virtual void info(const char* name, MemType type, size_t size, size_t size_bytes, size_t reads, size_t writes) {}
+  
     /**
      * Inform the Memory Manager that all memory zones have been described,
      * to possibly start a 'compute the best allocation strategy' step.
@@ -159,8 +164,8 @@ class FAUST_API dsp {
 
     public:
 
-        dsp() {}
-        virtual ~dsp() {}
+        dsp() = default;
+        virtual ~dsp() = default;
 
         /* Return instance number of audio inputs */
         virtual int getNumInputs() = 0;
@@ -189,14 +194,14 @@ class FAUST_API dsp {
         virtual void init(int sample_rate) = 0;
 
         /**
-         * Init instance state
+         * Init instance state.
          *
          * @param sample_rate - the sampling rate in Hz
          */
         virtual void instanceInit(int sample_rate) = 0;
     
         /**
-         * Init instance constant state
+         * Init instance constant state.
          *
          * @param sample_rate - the sampling rate in Hz
          */
@@ -213,33 +218,59 @@ class FAUST_API dsp {
          *
          * @return a copy of the instance on success, otherwise a null pointer.
          */
-        virtual dsp* clone() = 0;
+        virtual ::dsp* clone() = 0;
     
         /**
-         * Trigger the Meta* parameter with instance specific calls to 'declare' (key, value) metadata.
+         * Trigger the Meta* m parameter with instance specific calls to 'declare' (key, value) metadata.
          *
          * @param m - the Meta* meta user
          */
         virtual void metadata(Meta* m) = 0;
+
     
         /**
-         * DSP instance computation, to be called with successive in/out audio buffers.
+         * Read all controllers (buttons, sliders, etc.), and update the DSP state to be used by 'frame' or 'compute'.
+         * This method will be filled with the -ec (--external-control) option.
+         */
+        virtual void control() {}
+    
+        /**
+         * DSP instance computation to process one single frame.
+         *
+         * Note that by default inputs and outputs buffers are supposed to be distinct memory zones,
+         * so one cannot safely write frame(inputs, inputs).
+         * The -inpl option can be used for that, but only in scalar mode for now.
+         * This method will be filled with the -os (--one-sample) option.
+         *
+         * @param inputs - the input audio buffers as an array of FAUSTFLOAT samples (eiher float, double or quad)
+         * @param outputs - the output audio buffers as an array of FAUSTFLOAT samples (eiher float, double or quad)
+         */
+        virtual void frame(FAUSTFLOAT* inputs, FAUSTFLOAT* outputs) {}
+        
+        /**
+         * DSP instance computation to be called with successive in/out audio buffers.
+         *
+         * Note that by default inputs and outputs buffers are supposed to be distinct memory zones,
+         * so one cannot safely write compute(count, inputs, inputs).
+         * The -inpl compilation option can be used for that, but only in scalar mode for now.
          *
          * @param count - the number of frames to compute
-         * @param inputs - the input audio buffers as an array of non-interleaved FAUSTFLOAT samples (eiher float, double or quad)
-         * @param outputs - the output audio buffers as an array of non-interleaved FAUSTFLOAT samples (eiher float, double or quad)
-         *
+         * @param inputs - the input audio buffers as an array of non-interleaved FAUSTFLOAT buffers
+         * (containing either float, double or quad samples)
+         * @param outputs - the output audio buffers as an array of non-interleaved FAUSTFLOAT buffers
+         * (containing either float, double or quad samples)
          */
         virtual void compute(int count, FAUSTFLOAT** inputs, FAUSTFLOAT** outputs) = 0;
     
         /**
-         * DSP instance computation: alternative method to be used by subclasses.
+         * Alternative DSP instance computation method for use by subclasses, incorporating an additional `date_usec` parameter,
+         * which specifies the timestamp of the first sample in the audio buffers.
          *
-         * @param date_usec - the timestamp in microsec given by audio driver.
+         * @param date_usec - the timestamp in microsec given by audio driver. By convention timestamp of -1 means 'no timestamp conversion',
+         * events already have a timestamp expressed in frames.
          * @param count - the number of frames to compute
          * @param inputs - the input audio buffers as an array of non-interleaved FAUSTFLOAT samples (either float, double or quad)
          * @param outputs - the output audio buffers as an array of non-interleaved FAUSTFLOAT samples (either float, double or quad)
-         *
          */
         virtual void compute(double /*date_usec*/, int count, FAUSTFLOAT** inputs, FAUSTFLOAT** outputs) { compute(count, inputs, outputs); }
        
@@ -249,31 +280,33 @@ class FAUST_API dsp {
  * Generic DSP decorator.
  */
 
-class FAUST_API decorator_dsp : public dsp {
+class FAUST_API decorator_dsp : public ::dsp {
 
     protected:
 
-        dsp* fDSP;
+        ::dsp* fDSP;
 
     public:
 
-        decorator_dsp(dsp* dsp = nullptr):fDSP(dsp) {}
+        decorator_dsp(::dsp* dsp = nullptr):fDSP(dsp) {}
         virtual ~decorator_dsp() { delete fDSP; }
 
-        virtual int getNumInputs() { return fDSP->getNumInputs(); }
-        virtual int getNumOutputs() { return fDSP->getNumOutputs(); }
-        virtual void buildUserInterface(UI* ui_interface) { fDSP->buildUserInterface(ui_interface); }
-        virtual int getSampleRate() { return fDSP->getSampleRate(); }
-        virtual void init(int sample_rate) { fDSP->init(sample_rate); }
-        virtual void instanceInit(int sample_rate) { fDSP->instanceInit(sample_rate); }
-        virtual void instanceConstants(int sample_rate) { fDSP->instanceConstants(sample_rate); }
-        virtual void instanceResetUserInterface() { fDSP->instanceResetUserInterface(); }
-        virtual void instanceClear() { fDSP->instanceClear(); }
-        virtual decorator_dsp* clone() { return new decorator_dsp(fDSP->clone()); }
-        virtual void metadata(Meta* m) { fDSP->metadata(m); }
+        virtual int getNumInputs() override { return fDSP->getNumInputs(); }
+        virtual int getNumOutputs() override { return fDSP->getNumOutputs(); }
+        virtual void buildUserInterface(UI* ui_interface) override { fDSP->buildUserInterface(ui_interface); }
+        virtual int getSampleRate() override { return fDSP->getSampleRate(); }
+        virtual void init(int sample_rate) override { fDSP->init(sample_rate); }
+        virtual void instanceInit(int sample_rate) override { fDSP->instanceInit(sample_rate); }
+        virtual void instanceConstants(int sample_rate) override { fDSP->instanceConstants(sample_rate); }
+        virtual void instanceResetUserInterface() override { fDSP->instanceResetUserInterface(); }
+        virtual void instanceClear() override { fDSP->instanceClear(); }
+        virtual decorator_dsp* clone() override { return new decorator_dsp(fDSP->clone()); }
+        virtual void metadata(Meta* m) override { fDSP->metadata(m); }
         // Beware: subclasses usually have to overload the two 'compute' methods
-        virtual void compute(int count, FAUSTFLOAT** inputs, FAUSTFLOAT** outputs) { fDSP->compute(count, inputs, outputs); }
-        virtual void compute(double date_usec, int count, FAUSTFLOAT** inputs, FAUSTFLOAT** outputs) { fDSP->compute(date_usec, count, inputs, outputs); }
+        virtual void control() override { fDSP->control(); }
+        virtual void frame(FAUSTFLOAT* inputs, FAUSTFLOAT* outputs) override { fDSP->frame(inputs, outputs); }
+        virtual void compute(int count, FAUSTFLOAT** inputs, FAUSTFLOAT** outputs) override { fDSP->compute(count, inputs, outputs); }
+        virtual void compute(double date_usec, int count, FAUSTFLOAT** inputs, FAUSTFLOAT** outputs) override { fDSP->compute(date_usec, count, inputs, outputs); }
     
 };
 
@@ -287,7 +320,7 @@ class FAUST_API dsp_factory {
     protected:
     
         // So that to force sub-classes to use deleteDSPFactory(dsp_factory* factory);
-        virtual ~dsp_factory() {}
+        virtual ~dsp_factory() = default;
     
     public:
     
@@ -311,9 +344,12 @@ class FAUST_API dsp_factory {
     
         /* Get warning messages list for a given compilation */
         virtual std::vector<std::string> getWarningMessages() = 0;
+
+        /* Return JSON description of the DSP (UI + metadata) */
+        virtual std::string getJSON() = 0;
     
         /* Create a new DSP instance, to be deleted with C++ 'delete' */
-        virtual dsp* createDSPInstance() = 0;
+        virtual ::dsp* createDSPInstance() = 0;
     
         /* Static tables initialization, possibly implemened in sub-classes*/
         virtual void classInit(int sample_rate) {};
@@ -472,6 +508,10 @@ struct FAUST_API UIReal {
 struct FAUST_API UI : public UIReal<FAUSTFLOAT> {
     UI() {}
     virtual ~UI() {}
+#ifdef DAISY_NO_RTTI
+    virtual bool isSoundUI() const { return false; }
+    virtual bool isMidiInterface() const { return false; }
+#endif
 };
 
 #endif
@@ -524,6 +564,13 @@ struct FAUST_API Meta {
 #include <cmath>
 #include <cstdint>
 #include <math.h>
+#ifndef FAUST_INT_WRAP
+#define FAUST_INT_WRAP
+inline int faust_wrap_add(int a, int b) { return int((unsigned int)a + (unsigned int)b); }
+inline int faust_wrap_sub(int a, int b) { return int((unsigned int)a - (unsigned int)b); }
+inline int faust_wrap_mul(int a, int b) { return int((unsigned int)a * (unsigned int)b); }
+#endif
+
 
 #ifndef FAUSTCLASS 
 #define FAUSTCLASS FaustTube
@@ -550,12 +597,13 @@ class FaustTube : public dsp {
 	float fConst1;
 	float fConst2;
 	FAUSTFLOAT fHslider0;
-	float fRec2[2];
 	float fRec3[2];
+	float fRec1[2];
 	FAUSTFLOAT fHslider1;
 	float fRec4[2];
 	FAUSTFLOAT fHslider2;
 	float fRec5[2];
+	float fConst3;
 	float fConst4;
 	int iRec7[2];
 	float fVec0[2];
@@ -563,73 +611,82 @@ class FaustTube : public dsp {
 	float fRec6[2];
 	FAUSTFLOAT fHslider3;
 	float fRec8[2];
+	FAUSTFLOAT fHslider4;
+	float fRec9[2];
 	FAUSTFLOAT fButton0;
 	float fVec1[2];
-	int iRec9[2];
-	FAUSTFLOAT fHslider4;
-	float fRec10[2];
+	int iRec10[2];
 	FAUSTFLOAT fHslider5;
-	FAUSTFLOAT fHslider6;
 	float fRec11[2];
+	FAUSTFLOAT fHslider6;
 	FAUSTFLOAT fHslider7;
 	int IOTA0;
 	float fVec2[8192];
 	FAUSTFLOAT fHslider8;
 	float fConst6;
-	float fRec1[2];
+	float fRec2[2];
 	float fRec0[2];
 	
  public:
-	FaustTube() {}
-
+	FaustTube() {
+	}
+	
+	FaustTube(const FaustTube&) = default;
+	
+	virtual ~FaustTube() = default;
+	
+	FaustTube& operator=(const FaustTube&) = default;
+	
 	void metadata(Meta* m) { 
-		m->declare("compile_options", "-a /home/claude/PhysModSynth/dsp/faust_arch.h -lang cpp -i -ct 1 -cn FaustTube -es 1 -mcd 16 -mdd 1024 -mdy 33 -single -ftz 0");
+		m->declare("compile_options", "-a dsp/faust_arch.h -lang cpp -i -fpga-mem-th 4 -ct 1 -cn FaustTube -es 1 -mcd 16 -mdd 1024 -mdy 33 -single -ftz 0");
 		m->declare("delays.lib/fdelay4:author", "Julius O. Smith III");
 		m->declare("delays.lib/fdelayltv:author", "Julius O. Smith III");
 		m->declare("delays.lib/name", "Faust Delay Library");
-		m->declare("delays.lib/version", "1.1.0");
-		m->declare("description", "Zylindrische Roehre mit Rohrblatt (Klarinetten-Wellenleiter)");
+		m->declare("delays.lib/version", "1.2.0");
+		m->declare("description", "Klarinette: zylindrisches Rohr mit Rohrblatt (nur ungerade Teiltoene)");
 		m->declare("envelopes.lib/asr:author", "Yann Orlarey, Stéphane Letz");
 		m->declare("envelopes.lib/author", "GRAME");
 		m->declare("envelopes.lib/copyright", "GRAME");
-		m->declare("envelopes.lib/license", "LGPL with exception");
+		m->declare("envelopes.lib/license", "LicenseRef-LGPL-2.1-or-later-with-Faust-exception");
 		m->declare("envelopes.lib/name", "Faust Envelope Library");
 		m->declare("envelopes.lib/version", "1.3.0");
 		m->declare("filename", "Tube.dsp");
 		m->declare("filters.lib/dcblocker:author", "Julius O. Smith III");
 		m->declare("filters.lib/dcblocker:copyright", "Copyright (C) 2003-2019 by Julius O. Smith III <jos@ccrma.stanford.edu>");
-		m->declare("filters.lib/dcblocker:license", "MIT-style STK-4.3 license");
-		m->declare("filters.lib/lowpass0_highpass1", "Copyright (C) 2003-2019 by Julius O. Smith III <jos@ccrma.stanford.edu>");
+		m->declare("filters.lib/dcblocker:license", "LicenseRef-STK-4.3");
 		m->declare("filters.lib/lowpass0_highpass1:author", "Julius O. Smith III");
+		m->declare("filters.lib/lowpass0_highpass1:copyright", "Copyright (C) 2003-2019 by Julius O. Smith III <jos@ccrma.stanford.edu>");
+		m->declare("filters.lib/lowpass0_highpass1:license", "LicenseRef-STK-4.3");
 		m->declare("filters.lib/lowpass:author", "Julius O. Smith III");
 		m->declare("filters.lib/lowpass:copyright", "Copyright (C) 2003-2019 by Julius O. Smith III <jos@ccrma.stanford.edu>");
-		m->declare("filters.lib/lowpass:license", "MIT-style STK-4.3 license");
+		m->declare("filters.lib/lowpass:license", "LicenseRef-STK-4.3");
 		m->declare("filters.lib/name", "Faust Filters Library");
 		m->declare("filters.lib/pole:author", "Julius O. Smith III");
 		m->declare("filters.lib/pole:copyright", "Copyright (C) 2003-2019 by Julius O. Smith III <jos@ccrma.stanford.edu>");
-		m->declare("filters.lib/pole:license", "MIT-style STK-4.3 license");
+		m->declare("filters.lib/pole:license", "LicenseRef-STK-4.3");
 		m->declare("filters.lib/tf1:author", "Julius O. Smith III");
 		m->declare("filters.lib/tf1:copyright", "Copyright (C) 2003-2019 by Julius O. Smith III <jos@ccrma.stanford.edu>");
-		m->declare("filters.lib/tf1:license", "MIT-style STK-4.3 license");
+		m->declare("filters.lib/tf1:license", "LicenseRef-STK-4.3");
 		m->declare("filters.lib/tf1s:author", "Julius O. Smith III");
 		m->declare("filters.lib/tf1s:copyright", "Copyright (C) 2003-2019 by Julius O. Smith III <jos@ccrma.stanford.edu>");
-		m->declare("filters.lib/tf1s:license", "MIT-style STK-4.3 license");
-		m->declare("filters.lib/version", "1.3.0");
+		m->declare("filters.lib/tf1s:license", "LicenseRef-STK-4.3");
+		m->declare("filters.lib/version", "1.9.0");
 		m->declare("filters.lib/zero:author", "Julius O. Smith III");
 		m->declare("filters.lib/zero:copyright", "Copyright (C) 2003-2019 by Julius O. Smith III <jos@ccrma.stanford.edu>");
-		m->declare("filters.lib/zero:license", "MIT-style STK-4.3 license");
+		m->declare("filters.lib/zero:license", "LicenseRef-STK-4.3");
 		m->declare("maths.lib/author", "GRAME");
 		m->declare("maths.lib/copyright", "GRAME");
-		m->declare("maths.lib/license", "LGPL with exception");
+		m->declare("maths.lib/license", "LicenseRef-LGPL-2.1-or-later-with-Faust-exception");
 		m->declare("maths.lib/name", "Faust Math Library");
-		m->declare("maths.lib/version", "2.7.0");
-		m->declare("name", "Roehre");
+		m->declare("maths.lib/version", "2.9.0");
+		m->declare("name", "Klarinette");
 		m->declare("noises.lib/name", "Faust Noise Generator Library");
-		m->declare("noises.lib/version", "1.4.0");
+		m->declare("noises.lib/version", "1.6.0");
 		m->declare("platform.lib/name", "Generic Platform Library");
 		m->declare("platform.lib/version", "1.3.0");
-		m->declare("signals.lib/name", "Faust Signal Routing Library");
-		m->declare("signals.lib/version", "1.5.0");
+		m->declare("signals.lib/name", "Faust Routing Library");
+		m->declare("signals.lib/version", "1.7.0");
+		m->declare("visual", "clarinet");
 	}
 
 	virtual int getNumInputs() {
@@ -644,73 +701,73 @@ class FaustTube : public dsp {
 	
 	virtual void instanceConstants(int sample_rate) {
 		fSampleRate = sample_rate;
-		fConst0 = std::min<float>(1.92e+05f, std::max<float>(1.0f, float(fSampleRate)));
+		fConst0 = std::min<float>(1.92e+05f, std::max<float>(1.0f, static_cast<float>(fSampleRate)));
 		fConst1 = 44.1f / fConst0;
 		fConst2 = 1.0f - fConst1;
-		float fConst3 = 1.0f / std::tan(9424.778f / fConst0);
+		fConst3 = 1.0f / std::tan(9424.778f / fConst0);
 		fConst4 = 1.0f - fConst3;
 		fConst5 = 1.0f / (fConst3 + 1.0f);
 		fConst6 = 0.5f * fConst0;
 	}
 	
 	virtual void instanceResetUserInterface() {
-		fHslider0 = FAUSTFLOAT(0.3f);
-		fHslider1 = FAUSTFLOAT(0.5f);
-		fHslider2 = FAUSTFLOAT(0.5f);
-		fHslider3 = FAUSTFLOAT(0.15f);
-		fButton0 = FAUSTFLOAT(0.0f);
-		fHslider4 = FAUSTFLOAT(0.08f);
-		fHslider5 = FAUSTFLOAT(0.03f);
-		fHslider6 = FAUSTFLOAT(0.0f);
-		fHslider7 = FAUSTFLOAT(0.8f);
-		fHslider8 = FAUSTFLOAT(2.2e+02f);
+		fHslider0 = static_cast<FAUSTFLOAT>(0.3f);
+		fHslider1 = static_cast<FAUSTFLOAT>(0.5f);
+		fHslider2 = static_cast<FAUSTFLOAT>(0.5f);
+		fHslider3 = static_cast<FAUSTFLOAT>(0.15f);
+		fHslider4 = static_cast<FAUSTFLOAT>(0.0f);
+		fButton0 = static_cast<FAUSTFLOAT>(0.0f);
+		fHslider5 = static_cast<FAUSTFLOAT>(0.08f);
+		fHslider6 = static_cast<FAUSTFLOAT>(0.03f);
+		fHslider7 = static_cast<FAUSTFLOAT>(0.8f);
+		fHslider8 = static_cast<FAUSTFLOAT>(2.2e+02f);
 	}
 	
 	virtual void instanceClear() {
-		for (int l0 = 0; l0 < 2; l0 = l0 + 1) {
-			fRec2[l0] = 0.0f;
+		for (int l0 = 0; l0 < 2; l0 = faust_wrap_add(l0, 1)) {
+			fRec3[l0] = 0.0f;
 		}
-		for (int l1 = 0; l1 < 2; l1 = l1 + 1) {
-			fRec3[l1] = 0.0f;
+		for (int l1 = 0; l1 < 2; l1 = faust_wrap_add(l1, 1)) {
+			fRec1[l1] = 0.0f;
 		}
-		for (int l2 = 0; l2 < 2; l2 = l2 + 1) {
+		for (int l2 = 0; l2 < 2; l2 = faust_wrap_add(l2, 1)) {
 			fRec4[l2] = 0.0f;
 		}
-		for (int l3 = 0; l3 < 2; l3 = l3 + 1) {
+		for (int l3 = 0; l3 < 2; l3 = faust_wrap_add(l3, 1)) {
 			fRec5[l3] = 0.0f;
 		}
-		for (int l4 = 0; l4 < 2; l4 = l4 + 1) {
+		for (int l4 = 0; l4 < 2; l4 = faust_wrap_add(l4, 1)) {
 			iRec7[l4] = 0;
 		}
-		for (int l5 = 0; l5 < 2; l5 = l5 + 1) {
+		for (int l5 = 0; l5 < 2; l5 = faust_wrap_add(l5, 1)) {
 			fVec0[l5] = 0.0f;
 		}
-		for (int l6 = 0; l6 < 2; l6 = l6 + 1) {
+		for (int l6 = 0; l6 < 2; l6 = faust_wrap_add(l6, 1)) {
 			fRec6[l6] = 0.0f;
 		}
-		for (int l7 = 0; l7 < 2; l7 = l7 + 1) {
+		for (int l7 = 0; l7 < 2; l7 = faust_wrap_add(l7, 1)) {
 			fRec8[l7] = 0.0f;
 		}
-		for (int l8 = 0; l8 < 2; l8 = l8 + 1) {
-			fVec1[l8] = 0.0f;
+		for (int l8 = 0; l8 < 2; l8 = faust_wrap_add(l8, 1)) {
+			fRec9[l8] = 0.0f;
 		}
-		for (int l9 = 0; l9 < 2; l9 = l9 + 1) {
-			iRec9[l9] = 0;
+		for (int l9 = 0; l9 < 2; l9 = faust_wrap_add(l9, 1)) {
+			fVec1[l9] = 0.0f;
 		}
-		for (int l10 = 0; l10 < 2; l10 = l10 + 1) {
-			fRec10[l10] = 0.0f;
+		for (int l10 = 0; l10 < 2; l10 = faust_wrap_add(l10, 1)) {
+			iRec10[l10] = 0;
 		}
-		for (int l11 = 0; l11 < 2; l11 = l11 + 1) {
+		for (int l11 = 0; l11 < 2; l11 = faust_wrap_add(l11, 1)) {
 			fRec11[l11] = 0.0f;
 		}
 		IOTA0 = 0;
-		for (int l12 = 0; l12 < 8192; l12 = l12 + 1) {
+		for (int l12 = 0; l12 < 8192; l12 = faust_wrap_add(l12, 1)) {
 			fVec2[l12] = 0.0f;
 		}
-		for (int l13 = 0; l13 < 2; l13 = l13 + 1) {
-			fRec1[l13] = 0.0f;
+		for (int l13 = 0; l13 < 2; l13 = faust_wrap_add(l13, 1)) {
+			fRec2[l13] = 0.0f;
 		}
-		for (int l14 = 0; l14 < 2; l14 = l14 + 1) {
+		for (int l14 = 0; l14 < 2; l14 = faust_wrap_add(l14, 1)) {
 			fRec0[l14] = 0.0f;
 		}
 	}
@@ -727,7 +784,7 @@ class FaustTube : public dsp {
 	}
 	
 	virtual FaustTube* clone() {
-		return new FaustTube();
+		return new FaustTube(*this);
 	}
 	
 	virtual int getSampleRate() {
@@ -735,88 +792,88 @@ class FaustTube : public dsp {
 	}
 	
 	virtual void buildUserInterface(UI* ui_interface) {
-		ui_interface->openVerticalBox("Roehre");
-		ui_interface->declare(&fHslider5, "scale", "log");
-		ui_interface->declare(&fHslider5, "unit", "s");
-		ui_interface->addHorizontalSlider("Attack", &fHslider5, FAUSTFLOAT(0.03f), FAUSTFLOAT(0.002f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
+		ui_interface->openVerticalBox("Klarinette");
+		ui_interface->declare(&fHslider6, "scale", "log");
+		ui_interface->declare(&fHslider6, "unit", "s");
+		ui_interface->addHorizontalSlider("Attack", &fHslider6, FAUSTFLOAT(0.03f), FAUSTFLOAT(0.002f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
 		ui_interface->declare(&fHslider0, "tooltip", "Hoehenverlust an der Stuerze");
 		ui_interface->addHorizontalSlider("Bell Damping", &fHslider0, FAUSTFLOAT(0.3f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
 		ui_interface->addHorizontalSlider("Breath Noise", &fHslider3, FAUSTFLOAT(0.15f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
 		ui_interface->declare(&fHslider2, "tooltip", "Steilheit der Blatt-Kennlinie");
 		ui_interface->addHorizontalSlider("Reed Stiffness", &fHslider2, FAUSTFLOAT(0.5f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
-		ui_interface->declare(&fHslider4, "scale", "log");
-		ui_interface->declare(&fHslider4, "unit", "s");
-		ui_interface->addHorizontalSlider("Release", &fHslider4, FAUSTFLOAT(0.08f), FAUSTFLOAT(0.005f), FAUSTFLOAT(2.0f), FAUSTFLOAT(0.001f));
+		ui_interface->declare(&fHslider5, "scale", "log");
+		ui_interface->declare(&fHslider5, "unit", "s");
+		ui_interface->addHorizontalSlider("Release", &fHslider5, FAUSTFLOAT(0.08f), FAUSTFLOAT(0.005f), FAUSTFLOAT(2.0f), FAUSTFLOAT(0.001f));
 		ui_interface->addHorizontalSlider("freq", &fHslider8, FAUSTFLOAT(2.2e+02f), FAUSTFLOAT(2e+01f), FAUSTFLOAT(1.2e+04f), FAUSTFLOAT(0.01f));
 		ui_interface->addHorizontalSlider("gain", &fHslider7, FAUSTFLOAT(0.8f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
 		ui_interface->addButton("gate", &fButton0);
-		ui_interface->addHorizontalSlider("pressure", &fHslider6, FAUSTFLOAT(0.0f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
+		ui_interface->addHorizontalSlider("pressure", &fHslider4, FAUSTFLOAT(0.0f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
 		ui_interface->addHorizontalSlider("timbre", &fHslider1, FAUSTFLOAT(0.5f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
 		ui_interface->closeBox();
 	}
 	
 	virtual void compute(int count, FAUSTFLOAT** RESTRICT inputs, FAUSTFLOAT** RESTRICT outputs) {
 		FAUSTFLOAT* output0 = outputs[0];
-		float fSlow0 = fConst1 * float(fHslider0);
-		float fSlow1 = fConst1 * float(fHslider1);
-		float fSlow2 = fConst1 * float(fHslider2);
-		float fSlow3 = fConst1 * float(fHslider3);
-		float fSlow4 = float(fButton0);
-		int iSlow5 = fSlow4 == 0.0f;
-		float fSlow6 = 1.0f / std::max<float>(1.0f, fConst0 * float(fHslider4));
-		float fSlow7 = 1.0f / std::max<float>(1.0f, fConst0 * float(fHslider5));
-		float fSlow8 = fConst1 * float(fHslider6);
-		float fSlow9 = 0.25f * float(fHslider7) + 0.75f;
-		float fSlow10 = fConst6 / float(fHslider8);
-		for (int i0 = 0; i0 < count; i0 = i0 + 1) {
-			fRec2[0] = fSlow0 + fConst2 * fRec2[1];
-			float fTemp0 = 0.6f * fRec2[0];
-			float fTemp1 = 0.9f - fTemp0;
-			float fTemp2 = fTemp0 + 0.1f;
-			fRec3[0] = fRec3[1] * fTemp2 + fRec1[1];
+		float fSlow0 = fConst1 * static_cast<float>(fHslider0);
+		float fSlow1 = fConst1 * static_cast<float>(fHslider1);
+		float fSlow2 = fConst1 * static_cast<float>(fHslider2);
+		float fSlow3 = fConst1 * static_cast<float>(fHslider3);
+		float fSlow4 = fConst1 * static_cast<float>(fHslider4);
+		float fSlow5 = static_cast<float>(fButton0);
+		int iSlow6 = fSlow5 == 0.0f;
+		float fSlow7 = 1.0f / std::max<float>(1.0f, fConst0 * static_cast<float>(fHslider5));
+		float fSlow8 = 1.0f / std::max<float>(1.0f, fConst0 * static_cast<float>(fHslider6));
+		float fSlow9 = 0.25f * static_cast<float>(fHslider7) + 0.75f;
+		float fSlow10 = fConst6 / static_cast<float>(fHslider8) + -1.0f;
+		for (int i0 = 0; i0 < count; i0 = faust_wrap_add(i0, 1)) {
+			fRec3[0] = fSlow0 + fConst2 * fRec3[1];
+			float fTemp0 = 0.6f * fRec3[0];
+			float fTemp1 = 0.1f + fTemp0;
+			fRec1[0] = fRec1[1] * fTemp1 + fRec2[1];
+			float fTemp2 = 0.9f - fTemp0;
 			fRec4[0] = fSlow1 + fConst2 * fRec4[1];
 			fRec5[0] = fSlow2 + fConst2 * fRec5[1];
-			float fTemp3 = 0.3f * fRec5[0] + 0.1f * (fRec4[0] + -0.5f) + 0.25f;
-			iRec7[0] = 1103515245 * iRec7[1] + 12345;
-			float fTemp4 = float(iRec7[0]);
+			float fTemp3 = 0.25f + 0.3f * fRec5[0] + 0.1f * (-0.5f + fRec4[0]);
+			iRec7[0] = faust_wrap_add(12345, faust_wrap_mul(1103515245, iRec7[1]));
+			float fTemp4 = static_cast<float>(iRec7[0]);
 			fVec0[0] = fTemp4;
 			fRec6[0] = fConst5 * (4.656613e-10f * (fTemp4 + fVec0[1]) - fConst4 * fRec6[1]);
 			fRec8[0] = fSlow3 + fConst2 * fRec8[1];
-			fVec1[0] = fSlow4;
-			iRec9[0] = iSlow5 * (iRec9[1] + 1);
-			fRec10[0] = fSlow4 + fRec10[1] * float(fVec1[1] >= fSlow4);
-			fRec11[0] = fSlow8 + fConst2 * fRec11[1];
-			float fTemp5 = 0.285f * (std::pow(1.002004f * std::max<float>(0.0f, fSlow9 * fRec11[0] * std::max<float>(0.0f, std::min<float>(fSlow7 * fRec10[0], 1.0f) - fSlow6 * float(iRec9[0])) + -0.002f), 0.3f) * (0.2f * fRec8[0] * fRec6[0] + 1.0f) / std::fabs(-fTemp3));
-			float fTemp6 = fTemp5 + 0.95f * fRec3[0] * fTemp1;
-			float fTemp7 = fTemp5 - fTemp6 * std::max<float>(-1.0f, std::min<float>(1.0f, fTemp3 * fTemp6 + 0.7f));
+			fRec9[0] = fSlow4 + fConst2 * fRec9[1];
+			fVec1[0] = fSlow5;
+			iRec10[0] = faust_wrap_mul(iSlow6, faust_wrap_add(1, iRec10[1]));
+			fRec11[0] = fSlow5 + fRec11[1] * static_cast<float>(fVec1[1] >= fSlow5);
+			float fTemp5 = 0.285f * (std::pow(1.002004f * std::max<float>(0.0f, -0.002f + fSlow9 * std::max<float>(0.0f, std::min<float>(fSlow8 * fRec11[0], 1.0f) - fSlow7 * static_cast<float>(iRec10[0])) * fRec9[0]), 0.3f) * (1.0f + 0.2f * fRec8[0] * fRec6[0]) / std::fabs(-fTemp3));
+			float fTemp6 = fTemp5 + 0.95f * fRec1[0] * fTemp2;
+			float fTemp7 = fTemp5 - fTemp6 * std::max<float>(-1.0f, std::min<float>(1.0f, 0.7f + fTemp3 * fTemp6));
 			fVec2[IOTA0 & 8191] = fTemp7;
-			float fTemp8 = std::max<float>(1.0f, fSlow10 + (-1.0f - fTemp2 / fTemp1));
-			float fTemp9 = fTemp8 + -1.499995f;
-			int iTemp10 = int(fTemp9);
+			float fTemp8 = std::max<float>(1.0f, fSlow10 - fTemp1 / fTemp2);
+			float fTemp9 = -1.499995f + fTemp8;
+			int iTemp10 = static_cast<int>(fTemp9);
 			float fTemp11 = std::floor(fTemp9);
-			float fTemp12 = fTemp8 + (-3.0f - fTemp11);
-			float fTemp13 = fTemp8 + (-2.0f - fTemp11);
-			float fTemp14 = fTemp8 + (-1.0f - fTemp11);
+			float fTemp12 = -3.0f - fTemp11 + fTemp8;
+			float fTemp13 = -2.0f - fTemp11 + fTemp8;
+			float fTemp14 = -1.0f - fTemp11 + fTemp8;
 			float fTemp15 = fTemp8 - fTemp11;
 			float fTemp16 = fTemp15 * fTemp14;
 			float fTemp17 = fTemp16 * fTemp13;
-			fRec1[0] = (fTemp8 + (-4.0f - fTemp11)) * (fTemp12 * (fTemp13 * (0.041666668f * fVec2[(IOTA0 - std::min<int>(4096, std::max<int>(0, iTemp10))) & 8191] * fTemp14 - 0.16666667f * fTemp15 * fVec2[(IOTA0 - std::min<int>(4096, std::max<int>(0, iTemp10 + 1))) & 8191]) + 0.25f * fTemp16 * fVec2[(IOTA0 - std::min<int>(4096, std::max<int>(0, iTemp10 + 2))) & 8191]) - 0.16666667f * fTemp17 * fVec2[(IOTA0 - std::min<int>(4096, std::max<int>(0, iTemp10 + 3))) & 8191]) + 0.041666668f * fTemp17 * fTemp12 * fVec2[(IOTA0 - std::min<int>(4096, std::max<int>(0, iTemp10 + 4))) & 8191];
-			fRec0[0] = fRec1[0] + 0.995f * fRec0[1] - fRec1[1];
-			output0[i0] = FAUSTFLOAT(0.6f * fRec0[0]);
-			fRec2[1] = fRec2[0];
+			fRec2[0] = (-4.0f - fTemp11 + fTemp8) * (fTemp12 * (fTemp13 * (0.041666668f * fVec2[(faust_wrap_sub(IOTA0, std::min<int>(4096, std::max<int>(0, iTemp10)))) & 8191] * fTemp14 - 0.16666667f * fTemp15 * fVec2[(faust_wrap_sub(IOTA0, std::min<int>(4096, std::max<int>(0, faust_wrap_add(1, iTemp10))))) & 8191]) + 0.25f * fTemp16 * fVec2[(faust_wrap_sub(IOTA0, std::min<int>(4096, std::max<int>(0, faust_wrap_add(2, iTemp10))))) & 8191]) - 0.16666667f * fTemp17 * fVec2[(faust_wrap_sub(IOTA0, std::min<int>(4096, std::max<int>(0, faust_wrap_add(3, iTemp10))))) & 8191]) + 0.041666668f * fTemp17 * fTemp12 * fVec2[(faust_wrap_sub(IOTA0, std::min<int>(4096, std::max<int>(0, faust_wrap_add(4, iTemp10))))) & 8191];
+			fRec0[0] = 0.995f * fRec0[1] + fRec2[0] - fRec2[1];
+			output0[i0] = static_cast<FAUSTFLOAT>(0.6f * fRec0[0]);
 			fRec3[1] = fRec3[0];
+			fRec1[1] = fRec1[0];
 			fRec4[1] = fRec4[0];
 			fRec5[1] = fRec5[0];
 			iRec7[1] = iRec7[0];
 			fVec0[1] = fVec0[0];
 			fRec6[1] = fRec6[0];
 			fRec8[1] = fRec8[0];
+			fRec9[1] = fRec9[0];
 			fVec1[1] = fVec1[0];
-			iRec9[1] = iRec9[0];
-			fRec10[1] = fRec10[0];
+			iRec10[1] = iRec10[0];
 			fRec11[1] = fRec11[0];
-			IOTA0 = IOTA0 + 1;
-			fRec1[1] = fRec1[0];
+			IOTA0 = faust_wrap_add(IOTA0, 1);
+			fRec2[1] = fRec2[0];
 			fRec0[1] = fRec0[0];
 		}
 	}
