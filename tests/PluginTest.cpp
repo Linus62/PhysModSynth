@@ -9,6 +9,7 @@
 #include "Parameters.h"
 #include "PluginProcessor.h"
 #include "ui/FaustCodeView.h"
+#include "ui/ResonatorPanel.h"
 
 #if JUCE_WINDOWS
  #define NOMINMAX
@@ -129,15 +130,43 @@ static int saveSnapshots (const juce::File& folder)
 
     // Fenster mit dem Faust-Code (Knopf "Faust Code")
     {
-        pms::FaustCodeView codeView (state);
-        codeView.setSize (860, 720);
-        const auto file = folder.getChildFile ("FaustCode.png");
-        file.deleteFile();
+        pms::FaustCodeView codeView (processor);
+        codeView.setSize (920, 780);
 
-        if (juce::FileOutputStream stream (file); stream.openedOk())
-            juce::PNGImageFormat().writeImageToStream (codeView.createComponentSnapshot (codeView.getLocalBounds()), stream);
+        auto save = [&] (juce::Component& component, const char* name)
+        {
+            pumpMessages (100);
+            const auto file = folder.getChildFile (name);
+            file.deleteFile();
 
-        std::printf ("  %s\n", file.getFullPathName().toRawUTF8());
+            if (juce::FileOutputStream stream (file); stream.openedOk())
+                juce::PNGImageFormat().writeImageToStream (component.createComponentSnapshot (component.getLocalBounds()), stream);
+
+            std::printf ("  %s\n", file.getFullPathName().toRawUTF8());
+        };
+
+        setParam (state, pms::ids::model, 3.0f);
+        save (codeView, "FaustCode.png");
+
+        // Live-Modell: einmal mit laufendem, einmal mit fehlerhaftem Code
+        const auto flute = PhysModSynthProcessor::getModelSource ("Flute");
+        setParam (state, pms::ids::model, (float) types.size());
+        processor.getLive().compile (flute);
+        save (codeView, "FaustCodeLive.png");
+        processor.getLive().compile (flute.replace ("process = flute", "process = floete"));
+        save (codeView, "FaustCodeLiveError.png");
+
+        // ... und das Hauptfenster mit dem Live-Modell
+        processor.getLive().compile (PhysModSynthProcessor::getModelSource ("Sax"));
+        render (processor, events ({ juce::MidiMessage::noteOn (1, 55, 0.8f) }), 0.05);
+
+        for (int step = 0; step < 30; ++step)
+        {
+            render (processor, {}, 0.02);
+            pumpMessages (20);
+        }
+
+        save (*editor, "Live.png");
     }
 
     return 0;
@@ -377,6 +406,181 @@ int main (int argc, char* argv[])
                 setParam (state, id, 0.0f);
 
             setParam (state, "String_release", 0.25f);
+        }
+
+        // Live-Modell: Faust-Code wird im laufenden Plugin uebersetzt
+        std::printf ("Live-Modell (Faust zur Laufzeit)\n");
+
+        if (! pms::LiveEngine::isAvailable())
+        {
+            std::printf ("  [ -- ] uebersprungen: %s\n", pms::LiveEngine::getUnavailableReason().toRawUTF8());
+        }
+        else
+        {
+            auto& live = processor.getLive();
+            const auto liveIndex = (float) types.size();
+
+            auto playLive = [&]
+            {
+                const auto peak = render (processor, events ({ juce::MidiMessage::noteOn (1, 60, 0.8f) }), 0.5);
+                render (processor, events ({ juce::MidiMessage::noteOff (1, 60) }), 25.0);
+                return peak;
+            };
+
+            setParam (state, pms::ids::mpe, 0.0f);
+            setParam (state, pms::ids::model, liveIndex);
+            render (processor, {}, 0.05);
+            check (live.getProgram() != nullptr, "Wahl des Live-Modells uebersetzt den Ausgangscode (" + live.getMessages() + ")");
+            check (playLive() > 0.02f, "Ausgangscode (Saite) klingt");
+
+            const auto flute = PhysModSynthProcessor::getModelSource ("Flute");
+            check (live.compile (flute), "Floete live uebersetzt: " + live.getMessages());
+            check (live.getProgram() != nullptr && live.getProgram()->params.size() == 6 && live.getProgram()->visual == "flute",
+                   "Regler und Metadaten aus dem Code gelesen (6 Regler, visual = flute)");
+            const auto flutePeak = playLive();
+            check (flutePeak > 0.02f && flutePeak < 2.0f, "Live-Floete klingt (Peak " + juce::String (flutePeak, 3) + ")");
+
+            // Fehlerhafter Code darf das klingende Modell nicht ersetzen
+            const auto broken = flute.replace ("process = flute", "process = fluteXYZ");
+            check (! live.compile (broken), "fehlerhafter Code wird abgelehnt");
+            check (live.getMessages().contains ("fluteXYZ"), "Fehlermeldung nennt das Problem: " + live.getMessages().upToFirstOccurrenceOf ("\n", false, false));
+            check (live.getRunningCode() == flute && live.getDraft() == broken, "es laeuft weiter die letzte gute Version, der Entwurf bleibt im Editor");
+            check (playLive() > 0.02f, "... und sie klingt weiterhin");
+
+            check (! live.compile ("import(\"stdfaust.lib\");\nprocess = _ : fi.lowpass(1, 1000);\n"), "Code mit Audio-Eingang wird abgelehnt");
+
+            // Regler des Live-Modells
+            int breathNoise = -1;
+            for (size_t i = 0; i < live.getProgram()->params.size(); ++i)
+                if (live.getProgram()->params[i].id == "breath_noise")
+                    breathNoise = (int) i;
+
+            live.setValue (breathNoise, 0.9f);
+
+            // Zurueck zur vorherigen Version
+            const auto sax = PhysModSynthProcessor::getModelSource ("Sax");
+            check (live.compile (sax) && playLive() > 0.02f, "Saxophon live uebersetzt und klingt");
+            check (live.revertToPrevious() && live.getRunningCode() == flute, "Zurueck: vorherige Version (Floete) laeuft wieder");
+
+            // Zustand speichern und laden
+            live.setValue (breathNoise, 0.9f);
+            juce::MemoryBlock liveState;
+            processor.getStateInformation (liveState);
+            live.compile (sax);
+            processor.setStateInformation (liveState.getData(), (int) liveState.getSize());
+            pumpMessages (300);
+            check (live.getRunningCode() == flute, "DAW-Zustand stellt den Live-Code wieder her");
+            check (std::abs (live.getValue (breathNoise) - 0.9f) < 1.0e-3f, "... und die Reglerwerte (Breath Noise = " + juce::String (live.getValue (breathNoise), 2) + ")");
+            check (playLive() > 0.02f, "... und es klingt");
+
+            // Ein festes Modell ist vom Live-Modell unberuehrt
+            setParam (state, pms::ids::model, 0.0f);
+            render (processor, {}, 0.05);
+            const auto fixedPeak = render (processor, events ({ juce::MidiMessage::noteOn (1, 60, 0.8f) }), 0.3);
+            render (processor, events ({ juce::MidiMessage::noteOff (1, 60) }), 25.0);
+            check (fixedPeak > 0.02f, "feste Modelle klingen unveraendert");
+            setParam (state, pms::ids::mpe, 1.0f);
+        }
+
+        // MIDI Learn: Controller -> Regler
+        std::printf ("MIDI Learn\n");
+        {
+            auto& map = processor.getMidiMappings();
+            map.clear();
+
+            auto sendController = [&] (int cc, int value)
+            {
+                render (processor, events ({ juce::MidiMessage::controllerEvent (1, cc, value) }), 0.02);
+            };
+
+            setParam (state, pms::ids::reverbMix, 0.0f);
+            processor.mapMidiController (21, pms::ids::reverbMix);
+            processor.mapMidiController (22, "Flute_brightness");
+            sendController (21, 127);
+            sendController (22, 0);
+            check (getParam (state, pms::ids::reverbMix) > 0.99f, "CC 21 bewegt den Effekt-Regler Reverb Mix");
+            check (getParam (state, "Flute_brightness") < 0.01f, "CC 22 bewegt einen Regler eines festen Modells");
+            check (map.getLastController() == 22, "der zuletzt bewegte Controller wird gemeldet");
+
+            processor.mapMidiController (23, pms::ids::reverbMix);
+            check (map.getEntries().size() == 2, "pro Regler nur ein Controller: neue Zuordnung ersetzt die alte");
+            sendController (21, 0);
+            check (getParam (state, pms::ids::reverbMix) > 0.99f, "... der alte Controller wirkt nicht mehr");
+
+            if (pms::LiveEngine::isAvailable())
+            {
+                auto& live = processor.getLive();
+                setParam (state, pms::ids::model, (float) types.size());
+                live.compile (PhysModSynthProcessor::getModelSource ("Flute"));
+                render (processor, {}, 0.05);
+
+                int brightness = -1;
+                for (size_t i = 0; i < live.getProgram()->params.size(); ++i)
+                    if (live.getProgram()->params[i].id == "brightness")
+                        brightness = (int) i;
+
+                processor.mapMidiController (24, juce::String (pms::MidiMappings::livePrefix) + "brightness");
+                sendController (24, 127);
+                check (live.getValue (brightness) > 0.99f, "CC 24 bewegt einen Regler des Live-Modells");
+
+                live.compile (PhysModSynthProcessor::getModelSource ("Flute").replace ("0.55", "0.5"));
+                render (processor, {}, 0.05);
+                sendController (24, 0);
+                check (live.getValue (brightness) < 0.01f, "... auch nach dem Neu-Uebersetzen des Codes");
+                setParam (state, pms::ids::model, 0.0f);
+            }
+
+            // Ziehen des Lern-Felds auf einen Resonator-Knopf: das Panel nennt den Regler unter der Maus
+            {
+                std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditor());
+                editor->setVisible (true);
+                editor->addToDesktop (0);
+                setParam (state, pms::ids::model, 3.0f);   // Floete: 6 Knoepfe
+                pumpMessages (100);
+
+                std::function<pms::ResonatorPanelItem* (juce::Component&)> find = [&] (juce::Component& c) -> pms::ResonatorPanelItem*
+                {
+                    if (auto* item = dynamic_cast<pms::ResonatorPanelItem*> (&c))
+                        return item;
+                    for (auto* child : c.getChildren())
+                        if (auto* item = find (*child))
+                            return item;
+                    return nullptr;
+                };
+
+                juce::String first, last, outside;
+
+                if (auto* item = find (*editor))
+                {
+                    const auto bounds = item->getLocalBounds();
+                    first = item->getControlledParameterID ({ bounds.getWidth() / 12, bounds.getCentreY() + 10 });
+                    last = item->getControlledParameterID ({ bounds.getWidth() * 11 / 12, bounds.getCentreY() + 10 });
+                    outside = item->getControlledParameterID ({ bounds.getCentreX(), 4 });
+                }
+
+                check (first == "Flute_attack" && last == "Flute_vibrato" && outside.isEmpty(),
+                       "Resonator-Knoepfe sind Ziel fuer MIDI Learn (links: " + first + ", rechts: " + last + ")");
+                setParam (state, pms::ids::model, 0.0f);
+            }
+
+            // Zuordnungen gehoeren zum Plugin-Zustand
+            const auto before = map.toString();
+            juce::MemoryBlock mappingState;
+            processor.getStateInformation (mappingState);
+            map.clear();
+            check (map.getEntries().empty(), "alle Zuordnungen entfernt");
+            processor.setStateInformation (mappingState.getData(), (int) mappingState.getSize());
+            pumpMessages (100);
+            check (map.toString() == before && before.isNotEmpty(), "DAW-Zustand stellt die Zuordnungen wieder her (" + before + ")");
+
+            map.remove (23, pms::ids::reverbMix);
+            setParam (state, pms::ids::reverbMix, 0.0f);
+            sendController (23, 127);
+            check (getParam (state, pms::ids::reverbMix) < 0.01f, "einzelne Zuordnung entfernt");
+
+            map.clear();
+            setParam (state, "Flute_brightness", 0.5f);
+            render (processor, {}, 1.0);
         }
 
         std::printf ("Standardwerte\n");

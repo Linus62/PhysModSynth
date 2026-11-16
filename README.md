@@ -97,7 +97,8 @@ PhysModSynth/
 ├─ CMakePresets.json
 ├─ cmake/Resonators.cmake    Faust → C++ und Erzeugung der Modell-Registry
 ├─ dsp/
-│  ├─ voice.lib              gemeinsame Stimmen-Schnittstelle (freq, gain, gate, pressure, timbre)
+│  ├─ voice.lib              Stimmen-Schnittstelle (freq, gain, gate, pressure, timbre) als Bibliothek;
+│  │                         die Modelle definieren dieselben Regler direkt (läuft so auch in der Faust-IDE)
 │  ├─ String.dsp  Tube.dsp  Modal.dsp  Flute.dsp  Sax.dsp
 │  ├─ _Template.dsp.txt      Vorlage für neue Modelle
 │  ├─ faust_arch.h           minimale Faust-Architekturdatei
@@ -109,11 +110,12 @@ PhysModSynth/
 │  ├─ synth/SynthEngine      16 Stimmen, MPE-/Legacy-Umschaltung, Master-Gain
 │  ├─ synth/Effects          Chorus → Delay → Reverb → Pan auf der Summe der Stimmen
 │  ├─ Parameters             alle Plugin-Parameter (global + automatisch je Modell)
+│  ├─ live/LiveFaust         Live-Modell: Faust-Code zur Laufzeit übersetzen, Stimmen ohne Aussetzer tauschen
 │  ├─ presets/PresetManager  Laden/Speichern/Löschen, Werks- und User-Presets
 │  ├─ ui/PresetBar           Preset-Leiste
 │  ├─ ui/ResonatorView       animierte Darstellung des gewählten Modells (Saiten, Rohr, Stab)
 │  ├─ ui/ResonatorPanel      Drehknöpfe des gewählten Modells (automatisch erzeugt)
-│  ├─ ui/FaustCodeView       Knopf „Faust Code“: zeigt den Quelltext des gewählten Modells (nur lesen)
+│  ├─ ui/FaustCodeView       Knopf „Faust Code“: Quelltext des gewählten Modells; Editor mit Compiler-Ausgabe für das Live-Modell
 │  └─ PluginProcessor        verbindet alles, registriert die UI-Komponenten
 ├─ resources/
 │  ├─ magic.xml              GUI-Layout und Farben
@@ -160,7 +162,8 @@ und bereits klingende Noten klingen mit ihrem alten Modell aus.
 
 Regeln für `.dsp`-Dateien:
 
-- Die fünf Regler aus `voice.lib` setzt der C++-Code pro Stimme; **alle anderen** `hslider`/`nentry`
+- Die fünf Regler der Stimmen-Schnittstelle (Block `v = environment { … }` am Dateianfang, identisch zu
+  `voice.lib`) setzt der C++-Code pro Stimme; **alle anderen** `hslider`/`nentry`
   werden Plugin-Parameter. Metadaten: `[unit:s]`, `[scale:log]`, `[tooltip:…]`.
 - Ein Ausgang = mono, zwei = stereo. Keine Eingänge.
 - `declare visual "…";` wählt die animierte Darstellung: `string`, `clarinet`, `flute`, `sax` oder `modal`.
@@ -179,6 +182,60 @@ Nützlich beim Entwickeln: Task **Faust: Blockdiagramm (SVG)** und die
 [Faust-Bibliotheksdoku](https://faustlibraries.grame.fr) (`physmodels.lib` enthält Bausteine für
 Saiten, Rohre, Blätter, Membranen).
 
+
+### Live-Modell: Faust-Code im laufenden Plugin bearbeiten
+
+Der letzte Eintrag der Resonator-Auswahl, **Live (Faust)**, ist ein Modell, dessen Code du im
+Fenster **Faust Code** bearbeitest. Es wird etwa eine halbe Sekunde nach dem letzten Tastendruck
+neu übersetzt (libfaust mit LLVM, gleich schnell wie die festen Modelle) und klingt sofort –
+mit Osmose, 16 Stimmen, Effekten und Grafik.
+
+- **Ausgabe des Compilers** steht unter dem Editor: grün bei Erfolg, rot mit Fehlermeldung.
+  Der Knopf **Zeile N** springt zur bemängelten Zeile.
+- **Fehlerhafter Code ersetzt nie den Klang**: Es läuft die letzte Version weiter, die sich
+  übersetzen liess. **Zurück** holt Schritt für Schritt frühere Versionen in den Editor
+  (bis zu 50, solange das Plugin läuft).
+- Die festen Modelle werden vom Live-Modell nie verändert. **Im Live-Modell bearbeiten**
+  (bei einem festen Modell) kopiert dessen Code und Reglerstellungen als Ausgangspunkt,
+  **Vorlage…** lädt den Code eines festen Modells in den Editor.
+- **Speichern als…** schreibt eine `.dsp`-Datei. Liegt sie in `dsp/` und steht ihr Name in
+  `CMakeLists.txt`, wird daraus beim nächsten Build ein festes Modell (siehe oben).
+- Code und Reglerwerte des Live-Modells werden im DAW-Projekt gespeichert, aber nicht in Presets.
+- Die Regler des Live-Modells sind **keine Host-Parameter** (ein VST3 legt seine Parameterliste
+  beim Laden fest) und lassen sich deshalb nicht automatisieren. Dafür ist der Schritt zum
+  festen Modell da.
+
+Voraussetzung ist eine Faust-Installation beim Bauen (CMake meldet
+`Live-Modell (Faust zur Laufzeit): ON`). `faust.dll` wird erst geladen, wenn das Live-Modell
+zum ersten Mal gewählt wird – gesucht wird sie neben dem Plugin und in der Faust-Installation.
+Fehlt sie, läuft das Plugin normal weiter, nur das Live-Modell meldet „nicht verfügbar“.
+Abschalten: `-DPMS_FAUST_LIVE=OFF`.
+
+Grenzen: Code, der sich übersetzen lässt, aber instabil ist, wird wie bei den festen Modellen
+pro Stimme stummgeschaltet (NaN oder Pegel > +24 dB). Gegen Code, der beim Übersetzen sehr
+lange braucht oder riesige Verzögerungsleitungen anlegt, gibt es keinen Schutz.
+
+---
+
+### MIDI-Controller zuordnen (MIDI Learn)
+
+Jeder Drehknopf im Fenster lässt sich mit einem MIDI-Controller (CC) bedienen:
+
+1. Am Controller einen Regler bewegen (dabei keine Taste spielen). Das Feld **MIDI Learn**
+   oben rechts zeigt seine Nummer, z. B. „CC 21 ziehen“.
+2. Das Feld mit der Maus auf den gewünschten Drehknopf ziehen und loslassen.
+
+Ein Klick auf das Feld zeigt alle Zuordnungen und entfernt sie einzeln oder gesamt. Pro Knopf
+gilt ein Controller; eine neue Zuordnung ersetzt die alte. Das funktioniert für die Regler der
+festen Modelle, die Effekte, den Gain und auch für die Regler des Live-Modells (dort bleibt die
+Zuordnung über das Neu-Übersetzen erhalten, solange der Regler seinen Namen behält).
+
+- Die Zuordnungen werden im DAW-Projekt bzw. in den Standalone-Einstellungen gespeichert.
+- Der MIDI-Kanal spielt keine Rolle. **CC 74** ist im MPE-Betrieb die Vor/Zurück-Bewegung der
+  Taste (Timbre) und deshalb gesperrt; CC 120–127 sind Kanal-Befehle.
+- Mehrere Instanzen des Plugins im selben Host teilen sich die Zuordnungen (Eigenheit von
+  foleys_gui_magic).
+
 ---
 
 ## 5. Oberfläche anpassen
@@ -189,7 +246,7 @@ Farben ändern, mit *File → Save* zurück nach `magic.xml` schreiben, neu baue
 
 Verfügbare Elemente: `View` (Flexbox-Container), `Slider` (rotary, linear, …), `ComboBox`,
 `ToggleButton`, `TextButton`, `Label`, `Plot`, `Meter`, `XYDragComponent`, `KeyboardComponent`,
-`MidiLearn` sowie die vier eigenen: `PresetBar`, `ResonatorView`, `ResonatorPanel` und `FaustCodeButton`.
+`MidiLearn` sowie die fünf eigenen: `PresetBar`, `MidiLearnBox`, `ResonatorView`, `ResonatorPanel` und `FaustCodeButton`.
 
 - Globale Parameter bindest du mit `parameter="…"` an ein Element.
 - Datenquellen für Plots sind `waveform`, `spectrum` (beide `Plot`) und `output` (`Meter`).

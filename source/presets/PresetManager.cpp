@@ -2,6 +2,7 @@
 
 #include "BinaryData.h"
 #include "Parameters.h"
+#include "live/LiveFaust.h"
 
 namespace pms
 {
@@ -193,8 +194,9 @@ std::unique_ptr<juce::XmlElement> PresetManager::createXml (const juce::String& 
         if (param->getParameterID() == ids::model)
         {
             // Resonator als ID speichern, nicht als Index
-            const auto index = (size_t) juce::jlimit (0, (int) types.size() - 1, juce::roundToInt (value));
-            xml->setAttribute ("model", juce::String (types[index].id));
+            // (Index hinter dem letzten festen Modell = Live-Modell; dessen Code steht nicht im Preset)
+            const auto index = (size_t) juce::jlimit (0, (int) types.size(), juce::roundToInt (value));
+            xml->setAttribute ("model", index < types.size() ? juce::String (types[index].id) : juce::String (LiveEngine::modelId));
             continue;
         }
 
@@ -230,6 +232,9 @@ void PresetManager::applyXml (const juce::XmlElement& xml)
         for (size_t i = 0; i < types.size(); ++i)
             if (types[i].id == modelId)
                 setParameter (*modelParam, modelParam->convertTo0to1 ((float) i));
+
+        if (modelId == LiveEngine::modelId)
+            setParameter (*modelParam, modelParam->convertTo0to1 ((float) types.size()));
     }
 }
 

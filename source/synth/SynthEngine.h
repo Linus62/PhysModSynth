@@ -27,6 +27,9 @@ public:
     /** Zustand der Stimmen fuer die animierte Darstellung im GUI. */
     std::span<const VoiceMonitor> getVoiceMonitors() const   { return monitors; }
 
+    /** Das Live-Modell: Faust-Code, der im laufenden Plugin uebersetzt wird. */
+    LiveEngine& getLive()                                    { return live; }
+
 private:
     void updateMidiMode (bool force);
 
@@ -35,6 +38,7 @@ private:
     juce::MPESynthesiser synth;
     std::vector<ResonatorVoice*> voices;
     Effects effects;
+    LiveEngine live { numVoices };
 
     std::atomic<float>* bendRange = nullptr;
     std::atomic<float>* masterGain = nullptr;

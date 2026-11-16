@@ -12,6 +12,11 @@
 //
 // Alle ANDEREN Regler einer .dsp-Datei werden automatisch zu automatisierbaren
 // Plugin-Parametern und erhalten einen Drehknopf im UI.
+//
+// Die .dsp-Dateien definieren dieselben fuenf Regler direkt (v = environment { ... }),
+// damit sie unveraendert auch in der Faust-IDE laufen. Diese Bibliothek bleibt als
+// gleichwertige Alternative:  v = library("voice.lib");
+// Wer hier etwas aendert, muss den Block in den .dsp-Dateien und der Vorlage anpassen.
 // =============================================================================
 si = library("signals.lib");
 

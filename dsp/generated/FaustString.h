@@ -1,7 +1,7 @@
 /* ------------------------------------------------------------
 name: "Saite"
 Code generated with Faust 2.88.0 (https://faust.grame.fr)
-Compilation options: -a dsp/faust_arch.h -lang cpp -i -fpga-mem-th 4 -ct 1 -cn FaustString -es 1 -mcd 16 -mdd 1024 -mdy 33 -single -ftz 0
+Compilation options: -a C:/Projekte/PhysModSynth/dsp/faust_arch.h -lang cpp -i -fpga-mem-th 4 -ct 1 -cn FaustString -es 1 -mcd 16 -mdd 1024 -mdy 33 -single -ftz 0
 ------------------------------------------------------------ */
 
 #ifndef  __FaustString_H__
@@ -643,7 +643,7 @@ class FaustString : public dsp {
 	void metadata(Meta* m) { 
 		m->declare("basics.lib/name", "Faust Basic Element Library");
 		m->declare("basics.lib/version", "1.23.0");
-		m->declare("compile_options", "-a dsp/faust_arch.h -lang cpp -i -fpga-mem-th 4 -ct 1 -cn FaustString -es 1 -mcd 16 -mdd 1024 -mdy 33 -single -ftz 0");
+		m->declare("compile_options", "-a C:/Projekte/PhysModSynth/dsp/faust_arch.h -lang cpp -i -fpga-mem-th 4 -ct 1 -cn FaustString -es 1 -mcd 16 -mdd 1024 -mdy 33 -single -ftz 0");
 		m->declare("delays.lib/fdelay4:author", "Julius O. Smith III");
 		m->declare("delays.lib/fdelayltv:author", "Julius O. Smith III");
 		m->declare("delays.lib/name", "Faust Delay Library");

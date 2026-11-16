@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dsp/Resonator.h"
+#include "live/LiveFaust.h"
 
 #include <foleys_gui_magic/foleys_gui_magic.h>
 
@@ -11,29 +12,42 @@ namespace pms
 
     Die Knoepfe werden aus der Modellbeschreibung erzeugt - ein neues Faust-Modell
     bekommt sein UI also automatisch, ohne dass hier etwas geaendert werden muss. */
-class ResonatorPanel final : public juce::Component
+class ResonatorPanel final : public juce::Component,
+                             private juce::ChangeListener,
+                             private juce::Timer
 {
 public:
-    explicit ResonatorPanel (juce::AudioProcessorValueTreeState& state);
+    ResonatorPanel (juce::AudioProcessorValueTreeState& state, LiveEngine& live);
+    ~ResonatorPanel() override;
 
     void resized() override;
     void paint (juce::Graphics&) override;
     void colourChanged() override       { applyColours(); }
+
+    /** Fuer MIDI Learn: ID des Reglers an dieser Stelle (Host-Parameter oder "Live:<regler>"), sonst leer. */
+    juce::String getParameterIdAt (juce::Point<int> position) const;
 
 private:
     struct Knob
     {
         juce::Slider slider { juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow };
         juce::Label label;
+        juce::String parameterId;
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
     };
 
     void rebuild (int modelIndex);
+    void rebuildLive();
+    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void timerCallback() override;
     void applyColours();
+    Knob* addKnob (const ResonatorParam& p);
 
     static constexpr int maxKnobSize = 92;
 
     juce::AudioProcessorValueTreeState& state;
+    LiveEngine& live;
+    int currentModel = 0;
     juce::OwnedArray<Knob> knobs;
     juce::String description;
     juce::ParameterAttachment modelAttachment;
@@ -48,6 +62,8 @@ public:
     FOLEYS_DECLARE_GUI_FACTORY (ResonatorPanelItem)
 
     ResonatorPanelItem (foleys::MagicGUIBuilder& builder, const juce::ValueTree& node);
+
+    juce::String getControlledParameterID (juce::Point<int> position) override;
 
     void update() override {}
     juce::Component* getWrappedComponent() override  { return panel.get(); }

@@ -22,7 +22,7 @@ class ResonatorView final : public juce::Component,
                             private juce::Timer
 {
 public:
-    ResonatorView (juce::AudioProcessorValueTreeState& state, std::span<const VoiceMonitor> monitors);
+    ResonatorView (juce::AudioProcessorValueTreeState& state, std::span<const VoiceMonitor> monitors, LiveEngine& live);
 
     void paint (juce::Graphics&) override;
 
@@ -45,6 +45,8 @@ private:
     void timerCallback() override;
 
     float param (const char* paramId, float fallback) const;
+    bool isLiveModel() const;
+    juce::String visualKind() const;
     const Voice* loudestVoice() const;
     float maxPressure() const;
 
@@ -56,6 +58,7 @@ private:
 
     juce::AudioProcessorValueTreeState& state;
     std::span<const VoiceMonitor> monitors;
+    LiveEngine& live;
     std::atomic<float>* modelParam = nullptr;
 
     std::array<Voice, 32> voices;

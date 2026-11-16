@@ -41,6 +41,7 @@
       <Label text="PhysModSynth" font-size="20" max-width="180" justification="centred-left"
              label-text="FFE0A030" margin="0" padding="0"/>
       <PresetBar class="plain" lookAndFeel="FoleysFinest" flex-grow="3"/>
+      <MidiLearnBox class="plain" margin="2" max-width="130" min-width="120"/>
     </View>
     <View class="plain" flex-grow="5">
       <View class="panel" caption="Resonator" flex-direction="column" flex-grow="3">

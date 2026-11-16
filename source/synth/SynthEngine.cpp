@@ -25,7 +25,7 @@ SynthEngine::SynthEngine (juce::AudioProcessorValueTreeState& state) : effects (
 
     for (int i = 0; i < numVoices; ++i)
     {
-        auto* voice = new ResonatorVoice (shared, monitors[(size_t) i]);
+        auto* voice = new ResonatorVoice (shared, monitors[(size_t) i], i);
         voices.push_back (voice);
         synth.addVoice (voice);     // synth uebernimmt den Besitz
     }
@@ -36,6 +36,7 @@ SynthEngine::SynthEngine (juce::AudioProcessorValueTreeState& state) : effects (
 void SynthEngine::prepare (double sampleRate, int maxBlockSize)
 {
     effects.prepare (sampleRate, maxBlockSize);
+    live.prepare (sampleRate);
 
     synth.setCurrentPlaybackSampleRate (sampleRate);
 
@@ -77,6 +78,21 @@ void SynthEngine::updateMidiMode (bool force)
 void SynthEngine::process (juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& midi)
 {
     updateMidiMode (false);
+
+    // Neu uebersetzten Live-Code uebernehmen. Stimmen, die noch mit dem alten Satz klingen,
+    // werden beendet - ihr Resonator wird gleich ausgemustert.
+    if (auto* set = live.beginBlock(); set != shared.live)
+    {
+        for (auto* voice : voices)
+            voice->dropLiveVoice();
+
+        shared.live = set;
+    }
+
+    // MIDI-Controller fuer Regler des Live-Modells (die uebrigen bedient foleys_gui_magic)
+    for (const auto metadata : midi)
+        if (const auto message = metadata.getMessage(); message.isController())
+            live.handleController (message.getControllerNumber(), (float) message.getControllerValue() / 127.0f);
 
     synth.renderNextBlock (buffer, midi, 0, buffer.getNumSamples());
     effects.process (buffer);

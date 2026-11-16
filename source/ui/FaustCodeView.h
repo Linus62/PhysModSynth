@@ -1,35 +1,77 @@
 #pragma once
 
+#include "live/LiveFaust.h"
+
 #include <foleys_gui_magic/foleys_gui_magic.h>
+
+class PhysModSynthProcessor;
 
 namespace pms
 {
 
-/** Zeigt den Faust-Quelltext des gewaehlten Resonators (nur lesen).
+/** Fenster mit dem Faust-Quelltext des gewaehlten Resonators.
 
-    Die .dsp-Dateien und voice.lib sind als Ressourcen einkompiliert - angezeigt wird also
-    exakt der Stand, aus dem das Plugin gebaut wurde. Bearbeiten laesst sich der Code hier
-    bewusst nicht: ein Modell wird beim Bauen uebersetzt, und die Parameterliste eines
-    VST3 steht beim Laden fest (siehe README, "Einen neuen Resonator hinzufuegen"). */
-class FaustCodeView final : public juce::Component
+    Feste Modelle: nur Anzeige (einkompilierte .dsp-Datei). Ein Knopf uebernimmt den Code
+    ins Live-Modell.
+
+    Live-Modell: der Code ist bearbeitbar und wird kurz nach dem letzten Tastendruck
+    uebersetzt. Darunter steht die Ausgabe des Compilers. Solange der Code Fehler hat,
+    klingt die letzte Version weiter, die sich uebersetzen liess - "Zurueck" holt die
+    jeweils vorherige wieder in den Editor. */
+class FaustCodeView final : public juce::Component,
+                            private juce::CodeDocument::Listener,
+                            private juce::ChangeListener,
+                            private juce::Timer
 {
 public:
-    explicit FaustCodeView (juce::AudioProcessorValueTreeState& state);
+    explicit FaustCodeView (PhysModSynthProcessor& processor);
+    ~FaustCodeView() override;
 
     void resized() override;
     void paint (juce::Graphics&) override;
 
 private:
+    enum class Shown { model, library };
+
     void showModel (int modelIndex);
-    void showFile (const juce::String& fileName);
+    void showLibrary();
+    void setEditorText (const juce::String& text);
+    void updateLiveStatus();
+    bool isLive() const;
+
+    // Bearbeiten
+    void codeDocumentTextInserted (const juce::String&, int) override   { documentEdited(); }
+    void codeDocumentTextDeleted (int, int) override                    { documentEdited(); }
+    void documentEdited();
+    void timerCallback() override;
+    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+
+    // Knoepfe
+    void editInLiveModel();
+    void showTemplateMenu();
+    void revert();
+    void saveAs();
+    void jumpToErrorLine();
+
+    PhysModSynthProcessor& processor;
+    LiveEngine& live;
 
     juce::CodeDocument document;
     juce::CPlusPlusCodeTokeniser tokeniser;     // Faust-Syntax ist nah genug an C: Kommentare, Strings, Zahlen
     juce::CodeEditorComponent editor { document, &tokeniser };
+    juce::TextEditor output;                    // Ausgabe des Compilers
 
     juce::TextButton modelButton, libraryButton { "voice.lib" }, copyButton { "Copy" };
+    juce::TextButton editLiveButton { "Im Live-Modell bearbeiten" };
+    juce::TextButton templateButton { "Vorlage..." }, revertButton { "Zurueck" }, saveButton { "Speichern als..." };
+    juce::TextButton errorLineButton;
     juce::Label hint;
-    juce::String modelFile;
+
+    int modelIndex = 0;
+    Shown shown = Shown::model;
+    bool settingText = false;                   // Text wird programmatisch gesetzt -> nicht als Bearbeitung werten
+    int errorLine = 0;
+    std::unique_ptr<juce::FileChooser> fileChooser;
 
     juce::ParameterAttachment modelAttachment;
 
@@ -55,7 +97,7 @@ private:
     void toggleWindow();
 
     juce::TextButton button { "Faust Code" };
-    juce::AudioProcessorValueTreeState* state = nullptr;
+    PhysModSynthProcessor* processor = nullptr;
     std::unique_ptr<Window> window;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FaustCodeButtonItem)

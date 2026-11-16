@@ -31,9 +31,10 @@ namespace
 }
 
 //==============================================================================
-ResonatorView::ResonatorView (juce::AudioProcessorValueTreeState& s, std::span<const VoiceMonitor> m)
+ResonatorView::ResonatorView (juce::AudioProcessorValueTreeState& s, std::span<const VoiceMonitor> m, LiveEngine& liveEngine)
     : state (s),
       monitors (m),
+      live (liveEngine),
       modelParam (state.getRawParameterValue (ids::model)),
       numVoices (juce::jmin (m.size(), voices.size()))
 {
@@ -50,7 +51,7 @@ void ResonatorView::timerCallback()
     lastTime = now;
 
     const int numModels = (int) getResonatorTypes().size();
-    modelIndex = juce::jlimit (0, numModels - 1, juce::roundToInt (modelParam->load()));
+    modelIndex = juce::jlimit (0, numModels, juce::roundToInt (modelParam->load()));     // numModels = Live-Modell
 
     for (size_t i = 0; i < numVoices; ++i)
     {
@@ -93,8 +94,35 @@ void ResonatorView::timerCallback()
         repaint();
 }
 
+bool ResonatorView::isLiveModel() const
+{
+    return modelIndex >= (int) getResonatorTypes().size();
+}
+
+juce::String ResonatorView::visualKind() const
+{
+    if (! isLiveModel())
+        return juce::String (getResonatorTypes()[(size_t) modelIndex].visual);
+
+    if (const auto* program = live.getProgram())
+        return juce::String (program->visual);
+
+    return {};
+}
+
 float ResonatorView::param (const char* paramId, float fallback) const
 {
+    if (isLiveModel())
+    {
+        // Live-Modell: Regler anhand ihrer ID im uebersetzten Programm suchen
+        if (const auto* program = live.getProgram())
+            for (size_t i = 0; i < program->params.size(); ++i)
+                if (program->params[i].id == paramId)
+                    return live.getValue ((int) i);
+
+        return fallback;
+    }
+
     const auto& type = getResonatorTypes()[(size_t) modelIndex];
 
     if (auto* value = state.getRawParameterValue (juce::String (type.id) + "_" + paramId))
@@ -137,7 +165,7 @@ void ResonatorView::paint (juce::Graphics& g)
     if (inner.getWidth() < 80.0f || inner.getHeight() < 30.0f)
         return;
 
-    const auto kind = juce::String (getResonatorTypes()[(size_t) modelIndex].visual);
+    const auto kind = visualKind();
 
     if (kind == "string")                                           paintString (g, inner);
     else if (kind == "clarinet" || kind == "flute" || kind == "sax") paintWind (g, inner, kind);
@@ -663,7 +691,7 @@ ResonatorViewItem::ResonatorViewItem (foleys::MagicGUIBuilder& builder, const ju
 {
     if (auto* processor = dynamic_cast<PhysModSynthProcessor*> (builder.getMagicState().getProcessor()))
     {
-        view = std::make_unique<ResonatorView> (processor->getParameters(), processor->getVoiceMonitors());
+        view = std::make_unique<ResonatorView> (processor->getParameters(), processor->getVoiceMonitors(), processor->getLive());
         addAndMakeVisible (view.get());
     }
 }

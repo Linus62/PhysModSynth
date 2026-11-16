@@ -1,5 +1,7 @@
 #include "Parameters.h"
 
+#include "live/LiveFaust.h"
+
 namespace pms
 {
 
@@ -42,6 +44,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     juce::StringArray modelNames;
     for (const auto& type : types)
         modelNames.add (juce::String (type.name));
+
+    // Letzter Eintrag: Faust-Code, der im laufenden Plugin uebersetzt wird (siehe live/LiveFaust.h)
+    modelNames.add (LiveEngine::modelName);
 
     auto global = std::make_unique<juce::AudioProcessorParameterGroup> ("global", "Global", "|");
 

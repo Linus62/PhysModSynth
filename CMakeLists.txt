@@ -63,11 +63,13 @@ juce_add_plugin(PhysModSynth
 target_sources(PhysModSynth PRIVATE
     source/Parameters.cpp
     source/PluginProcessor.cpp
+    source/live/LiveFaust.cpp
     source/presets/PresetManager.cpp
     source/synth/Effects.cpp
     source/synth/ResonatorVoice.cpp
     source/synth/SynthEngine.cpp
     source/ui/FaustCodeView.cpp
+    source/ui/MidiLearn.cpp
     source/ui/PresetBar.cpp
     source/ui/ResonatorPanel.cpp
     source/ui/ResonatorView.cpp)
@@ -124,6 +126,30 @@ target_link_libraries(PhysModSynth
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
 
+# ------------------------------------------------------------------------------
+# Live-Modell: Faust-Code im laufenden Plugin uebersetzen (libfaust mit LLVM).
+# Braucht eine Faust-Installation. faust.dll wird erst beim ersten Gebrauch geladen
+# (/DELAYLOAD) - fehlt sie spaeter, laeuft das Plugin trotzdem, nur ohne Live-Modell.
+# ------------------------------------------------------------------------------
+option(PMS_FAUST_LIVE "Live-Modell: Faust-Code zur Laufzeit uebersetzen (braucht eine Faust-Installation)" ON)
+
+set(PMS_FAUST_LIVE_ENABLED OFF)
+if (PMS_FAUST_LIVE AND WIN32 AND FAUST_EXECUTABLE)
+    get_filename_component(PMS_FAUST_ROOT "${FAUST_EXECUTABLE}" DIRECTORY)
+    get_filename_component(PMS_FAUST_ROOT "${PMS_FAUST_ROOT}" DIRECTORY)
+
+    if (EXISTS "${PMS_FAUST_ROOT}/lib/faust.lib" AND EXISTS "${PMS_FAUST_ROOT}/include/faust/dsp/llvm-dsp-c.h")
+        set(PMS_FAUST_LIVE_ENABLED ON)
+        target_compile_definitions(PhysModSynth PUBLIC PMS_FAUST_LIVE=1 "PMS_FAUST_ROOT=\"${PMS_FAUST_ROOT}\"")
+        # Vorschlag fuer "Speichern als..." im Faust-Code-Fenster
+        target_compile_definitions(PhysModSynth PRIVATE "PMS_DSP_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/dsp\"")
+        target_include_directories(PhysModSynth PRIVATE "${PMS_FAUST_ROOT}/include")
+        target_link_libraries(PhysModSynth PUBLIC "${PMS_FAUST_ROOT}/lib/faust.lib" delayimp)
+        target_link_options(PhysModSynth PUBLIC /DELAYLOAD:faust.dll)
+    endif ()
+endif ()
+message(STATUS "Live-Modell (Faust zur Laufzeit): ${PMS_FAUST_LIVE_ENABLED}")
+
 # ==============================================================================
 # Tests - laufen ohne DAW und ohne Audio-Hardware:  ctest --preset default
 # ==============================================================================
@@ -142,4 +168,30 @@ if (PMS_BUILD_TESTS)
     target_include_directories(PluginTest PRIVATE $<TARGET_PROPERTY:PhysModSynth,INCLUDE_DIRECTORIES>)
     target_compile_definitions(PluginTest PRIVATE $<TARGET_PROPERTY:PhysModSynth,COMPILE_DEFINITIONS>)
     add_test(NAME Plugin COMMAND PluginTest)
+endif ()
+
+# ==============================================================================
+# Versuch "Faust live": .dsp-Code zur Laufzeit uebersetzen (libfaust / faust.dll).
+# Nur ein Messprogramm - das Plugin selbst haengt (noch) nicht von libfaust ab.
+#   cmake --preset default -DPMS_FAUST_LIVE_PROBE=ON
+# ==============================================================================
+option(PMS_FAUST_LIVE_PROBE "Messprogramm fuer Faust-Uebersetzung zur Laufzeit bauen (braucht eine Faust-Installation)" OFF)
+
+if (PMS_FAUST_LIVE_PROBE)
+    if (NOT FAUST_EXECUTABLE)
+        message(FATAL_ERROR "PMS_FAUST_LIVE_PROBE braucht eine Faust-Installation (faust.exe nicht gefunden)")
+    endif ()
+
+    get_filename_component(PMS_FAUST_ROOT "${FAUST_EXECUTABLE}" DIRECTORY)
+    get_filename_component(PMS_FAUST_ROOT "${PMS_FAUST_ROOT}" DIRECTORY)
+
+    add_executable(FaustLiveProbe tests/FaustLiveProbe.cpp)
+    pms_add_resonators(FaustLiveProbe String Tube Modal Flute Sax)
+    target_include_directories(FaustLiveProbe PRIVATE "${PMS_FAUST_ROOT}/include")
+    target_link_libraries(FaustLiveProbe PRIVATE "${PMS_FAUST_ROOT}/lib/faust.lib")
+    target_compile_definitions(FaustLiveProbe PRIVATE PMS_PROBE_LLVM)
+
+    add_custom_command(TARGET FaustLiveProbe POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${PMS_FAUST_ROOT}/lib/faust.dll" "$<TARGET_FILE_DIR:FaustLiveProbe>"
+        VERBATIM)
 endif ()

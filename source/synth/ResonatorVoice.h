@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dsp/Resonator.h"
+#include "live/LiveFaust.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
@@ -16,6 +17,10 @@ struct SharedVoiceState
     std::atomic<float>* mpe = nullptr;                           // MIDI-Modus, > 0.5: MPE
     std::atomic<float>* spread = nullptr;                        // 0..1: Stimmen nach Tonhoehe im Stereobild verteilen
     std::vector<std::vector<std::atomic<float>*>> modelParams;   // [Modell][Parameter]
+
+    // Live-Modell (Faust-Code, zur Laufzeit uebersetzt): Auswahl-Index = Anzahl der festen Modelle.
+    // Der Zeiger wird nur vom Audio-Thread am Blockanfang gesetzt (SynthEngine::process).
+    LiveVoiceSet* live = nullptr;
 };
 
 /** Was eine Stimme gerade tut - vom Audio-Thread geschrieben, vom GUI gelesen
@@ -37,7 +42,10 @@ struct VoiceMonitor
 class ResonatorVoice final : public juce::MPESynthesiserVoice
 {
 public:
-    ResonatorVoice (const SharedVoiceState& sharedState, VoiceMonitor& monitorToUse);
+    ResonatorVoice (const SharedVoiceState& sharedState, VoiceMonitor& monitorToUse, int voiceIndexToUse);
+
+    /** Der Satz Live-Stimmen wird gleich ausgetauscht: eine klingende Live-Stimme sofort beenden. */
+    void dropLiveVoice();
 
     void prepare (double sampleRate);
 
@@ -62,6 +70,8 @@ private:
     std::vector<std::unique_ptr<Resonator>> models;     // eine Instanz pro Resonator-Typ
     Resonator* active = nullptr;
     size_t activeIndex = 0;
+    const int voiceIndex;
+    bool activeIsLive = false;
 
     float velocity = 0.0f;
     float notePan = 0.0f;                               // -1..1 aus der Tonhoehe, wird mit "Spread" skaliert

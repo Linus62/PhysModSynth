@@ -3,8 +3,8 @@
 namespace pms
 {
 
-ResonatorVoice::ResonatorVoice (const SharedVoiceState& sharedState, VoiceMonitor& monitorToUse)
-    : shared (sharedState), monitor (monitorToUse)
+ResonatorVoice::ResonatorVoice (const SharedVoiceState& sharedState, VoiceMonitor& monitorToUse, int voiceIndexToUse)
+    : shared (sharedState), monitor (monitorToUse), voiceIndex (voiceIndexToUse)
 {
     for (const auto& type : getResonatorTypes())
         models.push_back (type.create());
@@ -28,8 +28,22 @@ void ResonatorVoice::prepare (double sampleRate)
 void ResonatorVoice::noteStarted()
 {
     // Das Modell wird beim Anschlag festgelegt; klingende Stimmen behalten ihres.
-    activeIndex = (size_t) juce::jlimit (0, (int) models.size() - 1, juce::roundToInt (shared.model->load()));
-    active = models[activeIndex].get();
+    // Index = Anzahl der festen Modelle bedeutet: das Live-Modell.
+    activeIndex = (size_t) juce::jlimit (0, (int) models.size(), juce::roundToInt (shared.model->load()));
+    activeIsLive = activeIndex == models.size();
+
+    if (activeIsLive)
+        active = shared.live != nullptr && voiceIndex < (int) shared.live->voices.size() ? shared.live->voices[(size_t) voiceIndex].get() : nullptr;
+    else
+        active = models[activeIndex].get();
+
+    if (active == nullptr)
+    {
+        // Live-Modell gewaehlt, aber (noch) kein uebersetzter Code vorhanden: Stimme bleibt stumm
+        keyDown = false;
+        clearCurrentNote();
+        return;
+    }
 
     // Bewusst KEIN reset(): eine noch nachklingende Saite wird einfach erneut angeregt.
     velocity = getCurrentlyPlayingNote().noteOnVelocity.asUnsignedFloat();
@@ -110,10 +124,20 @@ void ResonatorVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, in
         return;
 
     // aktuelle Reglerwerte des Modells uebernehmen
-    const auto& params = shared.modelParams[activeIndex];
+    if (activeIsLive)
+    {
+        const auto& values = shared.live->values;
 
-    for (int i = 0; i < active->getNumParams(); ++i)
-        active->setParam (i, params[(size_t) i]->load (std::memory_order_relaxed));
+        for (int i = 0; i < active->getNumParams() && i < (int) values.size(); ++i)
+            active->setParam (i, values[(size_t) i].load (std::memory_order_relaxed));
+    }
+    else
+    {
+        const auto& params = shared.modelParams[activeIndex];
+
+        for (int i = 0; i < active->getNumParams(); ++i)
+            active->setParam (i, params[(size_t) i]->load (std::memory_order_relaxed));
+    }
 
     if (! keyDown)
     {
@@ -169,6 +193,15 @@ void ResonatorVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, in
 
         startSample += n;
         numSamples -= n;
+    }
+}
+
+void ResonatorVoice::dropLiveVoice()
+{
+    if (active != nullptr && activeIsLive)
+    {
+        keyDown = false;
+        finish();
     }
 }
 

@@ -3,7 +3,18 @@ declare description "Modaler Resonator: Stab / Glocke / Platte aus 8 Eigenmoden"
 declare visual "modal";
 
 import("stdfaust.lib");
-v = library("voice.lib");
+// Stimmen-Schnittstelle: wird pro Stimme vom C++-Code gesetzt, keine Plugin-Parameter.
+// Direkt hier definiert, damit die Datei unveraendert auch in der Faust-IDE laeuft.
+// Gleichwertig (Inhalt identisch, siehe voice.lib):
+// v = library("voice.lib");
+v = environment {
+    freq     = hslider("freq", 220, 20, 12000, 0.01);           // Tonhoehe in Hz, inkl. Pitch-Bend
+    gain     = hslider("gain", 0.8, 0, 1, 0.001);               // Anschlagstaerke 0..1
+    gate     = button("gate");                                  // 1 solange die Taste gehalten wird
+    pressure = hslider("pressure", 0, 0, 1, 0.001) : si.smoo;   // Druck 0..1 (MPE-Z / Aftertouch)
+    timbre   = hslider("timbre", 0.5, 0, 1, 0.001) : si.smoo;   // 0..1 (MPE-Y / CC74), Ruhelage 0.5
+};
+
 
 // ---- Modell-Parameter -------------------------------------------------------
 decay    = hslider("Decay [unit:s][scale:log]", 3, 0.05, 20, 0.01);
