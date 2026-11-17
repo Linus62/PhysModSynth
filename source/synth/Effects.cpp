@@ -5,7 +5,7 @@
 namespace pms
 {
 
-Effects::Effects (juce::AudioProcessorValueTreeState& state)
+Effects::Effects (juce::AudioProcessorValueTreeState& state) : body (state)
 {
     pan           = state.getRawParameterValue (ids::pan);
     chorusRate    = state.getRawParameterValue (ids::chorusRate);
@@ -34,6 +34,7 @@ void Effects::prepare (double newSampleRate, int maxBlockSize)
     delay.prepare (spec);
 
     reverb.prepare (spec);
+    body.prepare (sampleRate, maxBlockSize);
 
     delaySamples.reset (sampleRate, 0.15);
     delaySamples.setCurrentAndTargetValue (delayTime->load() * (float) sampleRate);
@@ -64,6 +65,7 @@ void Effects::process (juce::AudioBuffer<float>& buffer)
 
     auto block = juce::dsp::AudioBlock<float> (stereo).getSubBlock (0, (size_t) numSamples);
 
+    body.process (block);
     processChorus (block);
     processDelay (block);
     processReverb (block);

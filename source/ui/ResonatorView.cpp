@@ -167,8 +167,8 @@ void ResonatorView::paint (juce::Graphics& g)
 
     const auto kind = visualKind();
 
-    if (kind == "string")                                           paintString (g, inner);
-    else if (kind == "clarinet" || kind == "flute" || kind == "sax") paintWind (g, inner, kind);
+    if (kind == "string" || kind == "bowed")                          paintString (g, inner, kind == "bowed");
+    else if (kind == "clarinet" || kind == "flute" || kind == "sax" || kind == "brass") paintWind (g, inner, kind);
     else if (kind == "modal")                                       paintModal (g, inner);
     else                                                            paintGeneric (g, inner);
 
@@ -202,18 +202,20 @@ void ResonatorView::paintNoteInfo (juce::Graphics& g, juce::Rectangle<float> are
 //==============================================================================
 // Saiten: jede Stimme zupft / streicht eine Saite. Die Form entsteht aus den Teiltoenen
 // einer an der Anregungsposition ausgelenkten Saite - der Knick laeuft sichtbar hin und her.
-void ResonatorView::paintString (juce::Graphics& g, juce::Rectangle<float> r)
+void ResonatorView::paintString (juce::Graphics& g, juce::Rectangle<float> r, bool bowed)
 {
-    const auto pluckPos   = juce::jlimit (0.02f, 0.5f, param ("pluck_position", 0.2f));
+    // Gestrichen (Violine): 4 Saiten, Bogen immer sichtbar, Abstand vom Steg (rechts) = Bow Position
+    const auto pluckPos   = juce::jlimit (0.02f, 0.5f, bowed ? param ("bow_position", 0.12f) : param ("pluck_position", 0.2f));
     const auto brightness = juce::jlimit (0.0f, 1.0f, param ("brightness", 0.7f));
-    const auto bow        = juce::jlimit (0.0f, 1.0f, param ("bow", 0.0f));
+    const auto bow        = bowed ? juce::jlimit (0.3f, 1.0f, param ("bow_force", 0.45f)) : juce::jlimit (0.0f, 1.0f, param ("bow", 0.0f));
 
-    constexpr int numStrings = 6, numPartials = 8, numPoints = 96;
+    constexpr int numPartials = 8, numPoints = 96;
+    const int numStrings = bowed ? 4 : 6;
 
     const auto left = r.getX() + 8.0f, right = r.getRight() - 8.0f;
     const auto length = right - left;
     const auto spacing = r.getHeight() / (float) numStrings;
-    const auto excitationX = left + pluckPos * length;
+    const auto excitationX = bowed ? right - pluckPos * length : left + pluckPos * length;
 
     // Teilton-Amplituden einer dreieckig ausgelenkten Saite; Brightness daempft die hohen
     float partial[numPartials];
@@ -323,7 +325,7 @@ struct ResonatorView::Bore
 // desto mehr Loecher sind offen und desto kuerzer ist die Welle.
 void ResonatorView::paintWind (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& kind)
 {
-    const bool isFlute = kind == "flute", isSax = kind == "sax";
+    const bool isFlute = kind == "flute", isSax = kind == "sax", isBrass = kind == "brass";
     constexpr int n = Bore::numPoints;
 
     Bore bore;
@@ -383,6 +385,13 @@ void ResonatorView::paintWind (juce::Graphics& g, juce::Rectangle<float> r, cons
             {
                 bore.radius[i] = radius;
             }
+            else if (isBrass)
+            {
+                // Trompete: Mundstueck-Kessel links, enges Rohr, weit ausladender Schallbecher
+                const auto cup = juce::jmax (0.0f, 1.0f - s / 0.05f);
+                const auto flare = juce::jmax (0.0f, (s - 0.7f) / 0.3f);
+                bore.radius[i] = radius * (0.55f + 0.5f * cup * cup) * (1.0f + 3.2f * std::pow (flare, 2.5f));
+            }
             else
             {
                 // Klarinette: Schnabel links, Schallbecher rechts
@@ -394,7 +403,7 @@ void ResonatorView::paintWind (juce::Graphics& g, juce::Rectangle<float> r, cons
     }
 
     // ---- Klingende Laenge und Druckverteilung -----------------------------------
-    const auto lowestNote = isFlute ? 196.0f : (isSax ? 82.0f : 98.0f);
+    const auto lowestNote = isFlute ? 196.0f : (isSax ? 82.0f : (isBrass ? 165.0f : 98.0f));
     const auto mouth = isFlute ? 0.1f : 0.0f;                   // Lage des Anblaslochs
 
     auto soundingLength = [&] (float frequency)
@@ -423,6 +432,8 @@ void ResonatorView::paintWind (juce::Graphics& g, juce::Rectangle<float> r, cons
 
             if (isFlute)        // beidseitig offen: Druckknoten an beiden Enden, alle Teiltoene
                 p = std::sin (pi * u) * std::cos (voice.phase) + 0.3f * std::sin (2.0f * pi * u) * std::cos (2.0f * voice.phase);
+            else if (isBrass)   // Lippen geschlossen, der Becher ergaenzt die geraden Naturtoene
+                p = std::cos (0.5f * pi * u) * std::cos (voice.phase) + 0.4f * std::cos (pi * u) * std::cos (2.0f * voice.phase);
             else if (isSax)     // Konus: Kugelwelle, Druckbauch an der Spitze, alle Teiltoene
                 p = sinc (pi * u) * std::cos (voice.phase) + 0.45f * sinc (2.0f * pi * u) * std::cos (2.0f * voice.phase);
             else                // einseitig geschlossen: Druckbauch am Blatt, nur ungerade Teiltoene
@@ -472,7 +483,25 @@ void ResonatorView::paintWind (juce::Graphics& g, juce::Rectangle<float> r, cons
     const auto openFrom = lead != nullptr ? soundingLength (lead->frequency) : 2.0f;
     constexpr int numHoles = 10;
 
-    for (int j = 0; j < numHoles; ++j)
+    if (isBrass)
+    {
+        // Ventile statt Tonloecher; Griffe fuer 0..6 Halbtoene unter einem Naturton (vereinfacht)
+        static constexpr int fingering[7] = { 0b000, 0b010, 0b100, 0b110, 0b011, 0b101, 0b111 };
+        const int pressed = lead != nullptr ? fingering[(lead->note % 12) % 7] : 0;
+
+        for (int j = 0; j < 3; ++j)
+        {
+            const auto base = bore.upperAt (0.36f + 0.07f * (float) j, 1.0f);
+            const bool down = ((pressed >> (2 - j)) & 1) != 0;
+            const auto top = base.y - (down ? 8.0f : 16.0f);
+
+            g.setColour (down ? accent : idle);
+            g.fillRoundedRectangle (base.x - 4.0f, top, 8.0f, base.y - top + 2.0f, 2.0f);
+            g.fillRoundedRectangle (base.x - 6.0f, top - 3.0f, 12.0f, 4.0f, 2.0f);
+        }
+    }
+
+    for (int j = 0; j < numHoles && ! isBrass; ++j)
     {
         const auto s = 0.3f + 0.7f * ((float) j + 0.5f) / (float) numHoles * (isSax ? 0.72f : 0.9f);
         const auto centre = bore.upperAt (s, 5.0f);
@@ -528,8 +557,24 @@ void ResonatorView::paintWind (juce::Graphics& g, juce::Rectangle<float> r, cons
         const auto tip = bore.lower (0) + bore.normal[0] * (3.0f + 4.0f * leadAmp * (0.5f + 0.5f * std::cos (leadPhase)));
         const auto heel = bore.lower (heelIndex) + bore.normal[heelIndex] * 2.5f;
 
-        g.setColour (accent);
-        g.drawLine ({ heel, tip }, 1.5f + 2.5f * stiffness);
+        if (isBrass)
+        {
+            // Lippen vor dem Mundstueck: zwei Polster, die sich im Takt oeffnen und schliessen
+            const auto tension = juce::jlimit (0.0f, 1.0f, param ("lip_tension", 0.5f));
+            const auto gap = 1.0f + 3.0f * leadAmp * (0.5f + 0.5f * std::cos (leadPhase));
+            const auto lipX = bore.centre[0].x - 7.0f;
+            const auto lipY = bore.centre[0].y;
+            const auto lipH = 7.0f + 3.0f * (1.0f - tension);
+
+            g.setColour (accent.interpolatedWith (outline, 0.3f));
+            g.fillEllipse (lipX - 5.0f, lipY - gap - lipH, 10.0f, lipH);
+            g.fillEllipse (lipX - 5.0f, lipY + gap, 10.0f, lipH);
+        }
+        else
+        {
+            g.setColour (accent);
+            g.drawLine ({ heel, tip }, 1.5f + 2.5f * stiffness);
+        }
 
         // Atem
         const auto mouthPoint = (bore.centre[0] + tip) * 0.5f;

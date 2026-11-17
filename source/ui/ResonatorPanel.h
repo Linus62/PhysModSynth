@@ -43,7 +43,20 @@ private:
     void applyColours();
     Knob* addKnob (const ResonatorParam& p);
 
+    // Eigene Instrumente (nur beim Live-Modell sichtbar)
+    void updateInstrumentList();
+    void instrumentChosen();
+    void addInstrument();
+    bool isLive() const;
+
     static constexpr int maxKnobSize = 92;
+    static constexpr int instrumentRowHeight = 28;
+
+    juce::ComboBox instrumentBox;
+    juce::TextButton addButton { "Hinzufuegen..." }, folderButton { "Ordner" };
+    juce::Array<juce::File> instrumentFiles;
+    std::unique_ptr<juce::FileChooser> chooser;
+    int timerTicks = 0;
 
     juce::AudioProcessorValueTreeState& state;
     LiveEngine& live;

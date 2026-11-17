@@ -377,6 +377,93 @@ LiveEngine::~LiveEngine()
 }
 
 bool LiveEngine::isAvailable()                     { return faustLibrary().loaded; }
+
+//==============================================================================
+namespace
+{
+    juce::File& userInstrumentFolderOverride()
+    {
+        static juce::File folder;
+        return folder;
+    }
+}
+
+juce::File LiveEngine::getUserInstrumentFolder()
+{
+    if (userInstrumentFolderOverride() != juce::File())
+        return userInstrumentFolderOverride();
+
+    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+               .getChildFile (JucePlugin_Name)
+               .getChildFile ("Instruments");
+}
+
+void LiveEngine::setUserInstrumentFolder (const juce::File& folder)
+{
+    userInstrumentFolderOverride() = folder;
+}
+
+juce::Array<juce::File> LiveEngine::getUserInstruments()
+{
+    auto files = getUserInstrumentFolder().findChildFiles (juce::File::findFiles, false, "*.dsp");
+
+    struct ByName
+    {
+        static int compareElements (const juce::File& a, const juce::File& b)
+        {
+            return a.getFileName().compareNatural (b.getFileName());
+        }
+    } comparator;
+
+    files.sort (comparator);
+    return files;
+}
+
+juce::File LiveEngine::findUserInstrument (const juce::String& fileName)
+{
+    if (fileName.isEmpty())
+        return {};
+
+    const auto file = getUserInstrumentFolder().getChildFile (juce::File::createLegalFileName (fileName));
+    return file.existsAsFile() ? file : juce::File();
+}
+
+bool LiveEngine::loadFile (const juce::File& file)
+{
+    if (! file.existsAsFile())
+    {
+        setMessages ("Datei nicht gefunden: " + file.getFullPathName(), false);
+        sendChangeMessage();
+        return false;
+    }
+
+    setCurrentFile (file);
+    useDefaultValuesOnNextCompile();
+    return compile (file.loadFileAsString());
+}
+
+juce::File LiveEngine::getCurrentFile() const
+{
+    const juce::ScopedLock lock (textLock);
+    return currentFile;
+}
+
+void LiveEngine::setCurrentFile (const juce::File& file)
+{
+    const juce::ScopedLock lock (textLock);
+    currentFile = file;
+}
+
+bool LiveEngine::saveToCurrentFile()
+{
+    const auto file = getCurrentFile();
+
+    if (file == juce::File())
+        return false;
+
+    file.getParentDirectory().createDirectory();
+    return file.replaceWithText (getDraft(), false, false, nullptr);     // Zeilenenden unveraendert lassen
+}
 juce::String LiveEngine::getUnavailableReason()    { return faustLibrary().reason; }
 
 //==============================================================================

@@ -218,7 +218,7 @@ int main (int argc, char* argv[])
 
         for (size_t i = 0; i < types.size(); ++i)
         {
-            if (types[i].id != "Tube" && types[i].id != "Flute" && types[i].id != "Sax")
+            if (types[i].id != "Tube" && types[i].id != "Flute" && types[i].id != "Sax" && types[i].id != "Violin" && types[i].id != "Brass")
                 continue;
 
             setParam (state, pms::ids::model, (float) i);
@@ -583,12 +583,179 @@ int main (int argc, char* argv[])
             render (processor, {}, 1.0);
         }
 
+        // Body-Faltung: Korpus-Impulsantwort auf der Summe aller Stimmen
+        std::printf ("Body-Faltung\n");
+        {
+            auto& body = processor.getBody();
+            int violin = -1;
+            for (size_t i = 0; i < types.size(); ++i)
+                if (types[i].id == "Violin")
+                    violin = (int) i;
+
+            setParam (state, pms::ids::mpe, 0.0f);
+            setParam (state, pms::ids::model, (float) violin);
+
+            auto record = [&] (double seconds)
+            {
+                juce::AudioBuffer<float> buffer (2, 256);
+                std::vector<float> samples;
+                auto midi = events ({ juce::MidiMessage::noteOn (1, 67, 0.8f) });
+
+                for (int n = 0; n < (int) (seconds * 48000.0); n += 256)
+                {
+                    processor.processBlock (buffer, midi);
+                    midi.clear();
+                    samples.insert (samples.end(), buffer.getReadPointer (0), buffer.getReadPointer (0) + 256);
+                }
+
+                render (processor, events ({ juce::MidiMessage::noteOff (1, 67) }), 25.0);
+                return samples;
+            };
+
+            const auto dry = record (0.6);
+
+            for (int type = 0; type < 3; ++type)
+            {
+                setParam (state, pms::ids::bodyType, (float) type);
+                setParam (state, pms::ids::bodyMix, 1.0f);
+                body.updateNow();
+                pumpMessages (300);                         // Convolution laedt im Hintergrund
+                render (processor, {}, 0.2);
+
+                const auto wet = record (0.6);
+                double difference = 0.0, energy = 0.0, wetEnergy = 0.0;
+                float peak = 0.0f;
+                bool finite = true;
+
+                for (size_t i = 0; i < wet.size() && i < dry.size(); ++i)
+                {
+                    difference += (wet[i] - dry[i]) * (wet[i] - dry[i]);
+                    energy += dry[i] * dry[i];
+                    wetEnergy += wet[i] * wet[i];
+                    peak = std::max (peak, std::abs (wet[i]));
+                    finite = finite && std::isfinite (wet[i]);
+                }
+
+                const auto silence = render (processor, {}, 0.1);
+                check (finite && peak > 0.02f && peak < 2.0f && difference > 0.05 * energy && silence < 1.0e-4f,
+                       "Korpus " + pms::BodyConvolution::getTypeNames()[type] + ": veraendert den Klang, Peak " + juce::String (peak, 3)
+                         + ", Lautheit " + juce::String (10.0 * std::log10 ((wetEnergy + 1.0e-12) / (energy + 1.0e-12)), 1) + " dB, danach still (" + body.getStatus() + ")");
+            }
+
+            // Eigene Impulsantwort als WAV-Datei
+            const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("PhysModSynthTest");
+            folder.deleteRecursively();
+            folder.createDirectory();
+            const auto wav = folder.getChildFile ("Korpus.wav");
+
+            {
+                auto ir = pms::BodyConvolution::createBuiltIn (2, 48000.0);
+                std::unique_ptr<juce::OutputStream> stream (wav.createOutputStream());
+                juce::WavAudioFormat format;
+                std::unique_ptr<juce::AudioFormatWriter> writer (format.createWriterFor (stream.get(), 48000.0, 2, 24, {}, 0));
+
+                if (writer != nullptr)
+                {
+                    stream.release();
+                    writer->writeFromAudioSampleBuffer (ir, 0, ir.getNumSamples());
+                }
+            }
+
+            body.setFile (wav);
+            setParam (state, pms::ids::bodyType, (float) pms::BodyConvolution::fileType);
+            body.updateNow();
+            pumpMessages (300);
+            render (processor, {}, 0.2);
+            const auto fromFile = record (0.4);
+            float filePeak = 0.0f;
+            for (auto s : fromFile)
+                filePeak = std::max (filePeak, std::abs (s));
+            check (body.getStatus() == "Korpus.wav" && filePeak > 0.02f && filePeak < 2.0f,
+                   "eigene WAV-Datei als Korpus (" + body.getStatus() + ", Peak " + juce::String (filePeak, 3) + ")");
+
+            // Preset und DAW-Zustand merken sich die Datei
+            auto& presetManager = processor.getPresetManager();
+            const auto xml = presetManager.createXml ("Body-Test");
+            body.setFile ({});
+            presetManager.applyXml (*xml);
+            check (body.getFile() == wav, "Preset speichert die Korpus-Datei");
+
+            juce::MemoryBlock bodyState;
+            processor.getStateInformation (bodyState);
+            body.setFile ({});
+            processor.setStateInformation (bodyState.getData(), (int) bodyState.getSize());
+            check (body.getFile() == wav, "DAW-Zustand speichert die Korpus-Datei");
+
+            body.setFile ({});
+            setParam (state, pms::ids::bodyMix, 0.0f);
+            setParam (state, pms::ids::bodyType, 0.0f);
+            setParam (state, pms::ids::model, 0.0f);
+            setParam (state, pms::ids::mpe, 1.0f);
+            render (processor, {}, 0.5);
+        }
+
+        // Eigene Instrumente: .dsp-Dateien im Benutzerordner, ohne neu zu bauen
+        std::printf ("Eigene Instrumente\n");
+
+        if (pms::LiveEngine::isAvailable())
+        {
+            auto& live = processor.getLive();
+            const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("PhysModSynthTest").getChildFile ("Instruments");
+            folder.deleteRecursively();
+            folder.createDirectory();
+            pms::LiveEngine::setUserInstrumentFolder (folder);
+
+            const auto horn = folder.getChildFile ("Mein Horn.dsp");
+            horn.replaceWithText (PhysModSynthProcessor::getModelSource ("Brass").replace ("\"Trompete\"", "\"Mein Horn\""));
+            folder.getChildFile ("Zweite Floete.dsp").replaceWithText (PhysModSynthProcessor::getModelSource ("Flute"));
+            folder.getChildFile ("keine.txt").replaceWithText ("x");
+
+            const auto list = pms::LiveEngine::getUserInstruments();
+            check (list.size() == 2 && list[0] == horn, "Ordner wird gelesen (" + juce::String (list.size()) + " .dsp-Dateien)");
+
+            setParam (state, pms::ids::mpe, 0.0f);
+            setParam (state, pms::ids::model, (float) types.size());
+            check (live.loadFile (horn) && live.getCurrentFile() == horn && live.getProgram()->name == "Mein Horn",
+                   "Datei geladen und uebersetzt: " + live.getMessages().upToFirstOccurrenceOf ("\n", false, false));
+            const auto hornPeak = render (processor, events ({ juce::MidiMessage::noteOn (1, 62, 0.9f) }), 0.5);
+            render (processor, events ({ juce::MidiMessage::noteOff (1, 62) }), 25.0);
+            check (hornPeak > 0.02f && hornPeak < 2.0f, "eigenes Instrument klingt (Peak " + juce::String (hornPeak, 3) + ")");
+
+            // Speichern in die Datei
+            const auto edited = live.getDraft().replace ("\"Mein Horn\"", "\"Mein Horn 2\"");
+            check (live.compile (edited) && live.saveToCurrentFile() && horn.loadFileAsString() == edited, "Speichern schreibt in die Datei");
+
+            // Preset mit eigenem Instrument: enthaelt Code, Dateiname und Reglerwerte
+            live.setValue (0, live.getProgram()->params[0].min);
+            auto& presetManager = processor.getPresetManager();
+            const auto xml = presetManager.createXml ("Live-Test");
+            const auto* liveXml = xml->getChildByName ("LiveCode");
+            check (liveXml != nullptr && liveXml->getAllSubText() == edited && liveXml->getStringAttribute ("file") == "Mein Horn.dsp",
+                   "Preset enthaelt Code und Dateiname des eigenen Instruments");
+
+            live.loadFile (folder.getChildFile ("Zweite Floete.dsp"));
+            setParam (state, pms::ids::model, 0.0f);
+            presetManager.applyXml (*xml);
+            check (juce::roundToInt (getParam (state, pms::ids::model)) == (int) types.size() && live.getRunningCode() == edited
+                     && live.getCurrentFile() == horn && std::abs (live.getValue (0) - live.getProgram()->params[0].min) < 1.0e-4f,
+                   "Preset laden stellt Live-Modell, Code, Datei und Regler wieder her");
+
+            pms::LiveEngine::setUserInstrumentFolder ({});
+            setParam (state, pms::ids::model, 0.0f);
+            setParam (state, pms::ids::mpe, 1.0f);
+            folder.getParentDirectory().deleteRecursively();
+        }
+        else
+        {
+            std::printf ("  [ -- ] uebersprungen: %s\n", pms::LiveEngine::getUnavailableReason().toRawUTF8());
+        }
+
         std::printf ("Standardwerte\n");
         check (getParam (state, pms::ids::bendRange) > 47.5f, "MPE Bend Range = 48 Halbtoene (Osmose-Standard)");
 
         std::printf ("Zustand und Presets\n");
         auto& presets = processor.getPresetManager();
-        check (presets.getPresets().size() >= 9, juce::String (presets.getPresets().size()) + " Presets gefunden");
+        check (presets.getPresets().size() >= 14, juce::String (presets.getPresets().size()) + " Presets gefunden");
 
         int glassBell = -1;
         for (int i = 0; i < presets.getPresets().size(); ++i)

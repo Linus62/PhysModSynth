@@ -64,6 +64,13 @@
       </View>
     </View>
     <View class="plain" flex-grow="0" height="128" min-height="128" max-height="128">
+      <View class="fx" caption="Body" flex-grow="3" flex-direction="column">
+        <ComboBox parameter="bodyType" max-height="26" min-height="22" margin="2" padding="0"/>
+        <View class="plain" flex-grow="1">
+          <Slider class="fx-knob" parameter="bodyMix" caption="Mix"/>
+          <BodyFileButton class="plain" lookAndFeel="FoleysFinest" max-width="56" margin="4"/>
+        </View>
+      </View>
       <View class="fx" caption="Stereo" flex-grow="2">
         <Slider class="fx-knob" parameter="pan" caption="Pan"/>
         <Slider class="fx-knob" parameter="spread" caption="Spread"/>

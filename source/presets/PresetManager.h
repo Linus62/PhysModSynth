@@ -59,6 +59,11 @@ public:
     std::unique_ptr<juce::XmlElement> createXml (const juce::String& name) const;
     void applyXml (const juce::XmlElement& xml);
 
+    /** Zusaetzlicher Zustand ausserhalb der Host-Parameter (z.B. Korpus-Datei, Code des
+        Live-Modells): der Prozessor haengt sich hier ein. Laeuft im Message-Thread. */
+    std::function<void (juce::XmlElement&)> onCreateXml;
+    std::function<void (const juce::XmlElement&)> onApplyXml;
+
 private:
     void step (int delta);
 

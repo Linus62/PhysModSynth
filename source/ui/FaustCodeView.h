@@ -29,6 +29,7 @@ public:
 
     void resized() override;
     void paint (juce::Graphics&) override;
+    bool keyPressed (const juce::KeyPress&) override;
 
 private:
     enum class Shown { model, library };
@@ -50,6 +51,7 @@ private:
     void editInLiveModel();
     void showTemplateMenu();
     void revert();
+    void save();
     void saveAs();
     void jumpToErrorLine();
 
@@ -63,7 +65,7 @@ private:
 
     juce::TextButton modelButton, libraryButton { "voice.lib" }, copyButton { "Copy" };
     juce::TextButton editLiveButton { "Im Live-Modell bearbeiten" };
-    juce::TextButton templateButton { "Vorlage..." }, revertButton { "Zurueck" }, saveButton { "Speichern als..." };
+    juce::TextButton templateButton { "Vorlage..." }, revertButton { "Zurueck" }, saveButton { "Speichern" }, saveAsButton { "Speichern als..." };
     juce::TextButton errorLineButton;
     juce::Label hint;
 

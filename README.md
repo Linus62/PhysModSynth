@@ -14,7 +14,7 @@ Grundgerüst für einen polyphonen Physical-Modeling-Synthesizer als VST3-Plugin
 | Presets | XML-Dateien, Werks-Presets einkompiliert, User-Presets im Benutzerordner |
 | Entwicklung | VS Code mit CMake Tools, Tasks und Debug-Konfigurationen in `.vscode/` |
 
-Enthalten sind fünf Resonatoren, jeder mit eigenen Reglern und eigener animierter Darstellung:
+Enthalten sind sieben Resonatoren, jeder mit eigenen Reglern und eigener animierter Darstellung:
 
 | Modell | Datei | Prinzip |
 |---|---|---|
@@ -23,8 +23,15 @@ Enthalten sind fünf Resonatoren, jeder mit eigenen Reglern und eigener animiert
 | **Modal** | `Modal.dsp` | Stab/Glocke aus 8 Eigenmoden |
 | **Flöte** | `Flute.dsp` | beidseitig offenes Rohr, angeblasen über einen Luftstrahl |
 | **Saxophon** | `Sax.dsp` | konisches Rohr mit Rohrblatt – alle Teiltöne |
+| **Violine** | `Violin.dsp` | gestrichene Saite: Bogen-Reibung in der Rückkopplung (nach Smith/STK), Vibrato mit verzögertem Einsatz |
+| **Trompete** | `Brass.dsp` | Blechbläser, vereinfacht: Rohr mit allen Naturtönen, harte Lippen-Kennlinie, fester Formant um 1.2 kHz |
 
-Bei den drei Blasinstrumenten ist der Druck (MPE-Z bzw. Anschlagstärke/Aftertouch) der Atem.
+Bei Klarinette, Flöte, Saxophon und Trompete ist der Druck (MPE-Z bzw. Anschlagstärke/Aftertouch) der Atem,
+bei der Violine die Bogengeschwindigkeit; ohne Druck bleiben sie still. Cello und Akustikgitarre gibt es als
+Presets (Violine bzw. Saite mit passendem Korpus, siehe **Body-Faltung**).
+
+Dazu kommen **eigene Instrumente**: `.dsp`-Dateien, die das Plugin zur Laufzeit übersetzt – ohne neu zu bauen
+(siehe Abschnitt 4).
 
 ---
 
@@ -99,7 +106,7 @@ PhysModSynth/
 ├─ dsp/
 │  ├─ voice.lib              Stimmen-Schnittstelle (freq, gain, gate, pressure, timbre) als Bibliothek;
 │  │                         die Modelle definieren dieselben Regler direkt (läuft so auch in der Faust-IDE)
-│  ├─ String.dsp  Tube.dsp  Modal.dsp  Flute.dsp  Sax.dsp
+│  ├─ String.dsp  Tube.dsp  Modal.dsp  Flute.dsp  Sax.dsp  Violin.dsp  Brass.dsp
 │  ├─ _Template.dsp.txt      Vorlage für neue Modelle
 │  ├─ faust_arch.h           minimale Faust-Architekturdatei
 │  └─ generated/             von Faust erzeugter C++-Code (eingecheckt)
@@ -140,6 +147,13 @@ Die Effekte arbeiten auf der Summe aller Stimmen; steht ein Mix-Regler auf 0, wi
 übersprungen. **Spread** verteilt die Stimmen nach Tonhöhe im Stereobild (tief links, hoch rechts),
 **Pan** verschiebt das Ganze. Alle Effekt-Parameter landen in den Presets.
 
+**Body-Faltung** (erster Effekt der Kette, `synth/Body`): Der Klang wird mit der Impulsantwort eines
+Instrumentenkorpus gefaltet – erst dadurch klingt eine gestrichene Saite nach Geige. Zur Wahl stehen
+*Violine*, *Cello* und *Gitarre* (synthetisch erzeugt aus typischen Korpus-Resonanzen; die Frequenzen
+sind Näherungen, nicht gemessen) oder eine eigene **WAV-Datei** (Knopf *WAV…*, auch AIFF/FLAC, höchstens
+4 s). Jede Impulsantwort wird so normalisiert, dass ein typisches Instrumentenspektrum (rosa) gleich laut
+bleibt. Der Dateipfad steht im Preset und im DAW-Projekt. Bei fremden Aufnahmen die Lizenz prüfen.
+
 Jede Stimme hält von **jedem** Modell eine fertig initialisierte Instanz. Das gewählte Modell wird
 beim Anschlag festgelegt; ein Wechsel braucht deshalb keine Speicherallokation im Audio-Thread,
 und bereits klingende Noten klingen mit ihrem alten Modell aus.
@@ -166,7 +180,7 @@ Regeln für `.dsp`-Dateien:
   `voice.lib`) setzt der C++-Code pro Stimme; **alle anderen** `hslider`/`nentry`
   werden Plugin-Parameter. Metadaten: `[unit:s]`, `[scale:log]`, `[tooltip:…]`.
 - Ein Ausgang = mono, zwei = stereo. Keine Eingänge.
-- `declare visual "…";` wählt die animierte Darstellung: `string`, `clarinet`, `flute`, `sax` oder `modal`.
+- `declare visual "…";` wählt die animierte Darstellung: `string`, `bowed`, `clarinet`, `flute`, `sax`, `brass` oder `modal`.
   Ohne Angabe erscheint eine schlichte Welle. Neue Bilder kommen in `source/ui/ResonatorView.cpp` dazu.
 - Das Modell muss von selbst ausklingen, wenn `gate` = 0 und `pressure` = 0 – die Stimme wird
   freigegeben, sobald sie 50 ms lang unter −80 dB liegt.
@@ -182,6 +196,23 @@ Nützlich beim Entwickeln: Task **Faust: Blockdiagramm (SVG)** und die
 [Faust-Bibliotheksdoku](https://faustlibraries.grame.fr) (`physmodels.lib` enthält Bausteine für
 Saiten, Rohre, Blätter, Membranen).
 
+
+### Eigene Instrumente – ohne neu zu bauen
+
+Jede `.dsp`-Datei im Ordner **`%APPDATA%\PhysModSynth\Instruments`** ist ein spielbares Instrument.
+Wähle in der Resonator-Auswahl **Live (Faust)**; darunter erscheint eine zweite Auswahl mit allen Dateien
+dieses Ordners.
+
+- **Hinzufügen…** kopiert eine `.dsp`-Datei von irgendwo in den Ordner und lädt sie.
+- **Ordner** öffnet ihn im Explorer. Dort abgelegte Dateien erscheinen nach spätestens zwei Sekunden.
+- Im Fenster **Faust Code** bearbeiten, **Speichern** (Strg+S) schreibt zurück in die Datei,
+  **Speichern als…** schlägt den Ordner vor.
+- Die Datei muss die Regeln oben einhalten (die fünf Stimmen-Regler, keine Eingänge). Am einfachsten
+  beginnst du mit **Vorlage…** im Code-Fenster oder mit einer Kopie aus `dsp/`.
+- Ein Preset mit eigenem Instrument enthält dessen **Code** (plus Dateiname und Reglerwerte) – es
+  funktioniert also auch auf einem Rechner, auf dem die Datei fehlt.
+- Einschränkung wie beim Live-Modell: Die Regler sind keine Host-Parameter (nicht automatisierbar).
+  Für ein festes, automatisierbares Modell die Datei nach `dsp/` kopieren und wie oben eintragen.
 
 ### Live-Modell: Faust-Code im laufenden Plugin bearbeiten
 

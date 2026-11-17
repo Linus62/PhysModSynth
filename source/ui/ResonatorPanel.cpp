@@ -12,7 +12,98 @@ ResonatorPanel::ResonatorPanel (juce::AudioProcessorValueTreeState& s, LiveEngin
       modelAttachment (*state.getParameter (ids::model), [this] (float value) { rebuild (juce::roundToInt (value)); })
 {
     live.addChangeListener (this);
+
+    // Eigene Instrumente: Auswahl der .dsp-Dateien im Benutzerordner
+    for (auto* b : { &addButton, &folderButton })
+    {
+        b->setColour (juce::TextButton::buttonColourId, juce::Colour (0xFF2E333D));
+        b->setColour (juce::TextButton::textColourOffId, juce::Colour (0xFFD8DCE2));
+        addChildComponent (b);
+    }
+
+    instrumentBox.setColour (juce::ComboBox::backgroundColourId, juce::Colour (0xFF2E333D));
+    instrumentBox.setColour (juce::ComboBox::textColourId, juce::Colour (0xFFF2F2F2));
+    instrumentBox.setColour (juce::ComboBox::outlineColourId, juce::Colour (0xFF3A404B));
+    instrumentBox.setColour (juce::ComboBox::arrowColourId, juce::Colour (0xFFE0A030));
+    instrumentBox.setTooltip ("Eigene Instrumente: die .dsp-Dateien im Ordner " + LiveEngine::getUserInstrumentFolder().getFullPathName());
+    instrumentBox.onChange = [this] { instrumentChosen(); };
+    addButton.setTooltip ("Eine .dsp-Datei in den Instrumente-Ordner kopieren und laden");
+    folderButton.setTooltip ("Den Instrumente-Ordner im Explorer oeffnen - neue .dsp-Dateien dort erscheinen von selbst in der Auswahl");
+    addButton.onClick = [this] { addInstrument(); };
+    folderButton.onClick = []
+    {
+        const auto folder = LiveEngine::getUserInstrumentFolder();
+        folder.createDirectory();
+        folder.startAsProcess();
+    };
+    addChildComponent (instrumentBox);
+
     modelAttachment.sendInitialUpdate();
+}
+
+bool ResonatorPanel::isLive() const
+{
+    return currentModel == (int) getResonatorTypes().size();
+}
+
+void ResonatorPanel::updateInstrumentList()
+{
+    const auto files = LiveEngine::getUserInstruments();
+    const auto current = live.getCurrentFile();
+
+    if (files != instrumentFiles || instrumentBox.getNumItems() == 0)
+    {
+        instrumentFiles = files;
+        instrumentBox.clear (juce::dontSendNotification);
+        instrumentBox.addItem ("- nicht gespeichert -", 1);
+        instrumentBox.setItemEnabled (1, false);
+
+        for (int i = 0; i < files.size(); ++i)
+            instrumentBox.addItem (files[i].getFileNameWithoutExtension(), i + 2);
+    }
+
+    const auto index = instrumentFiles.indexOf (current);
+    instrumentBox.setSelectedId (index >= 0 ? index + 2 : 1, juce::dontSendNotification);
+}
+
+void ResonatorPanel::instrumentChosen()
+{
+    const auto index = instrumentBox.getSelectedId() - 2;
+
+    if (juce::isPositiveAndBelow (index, instrumentFiles.size()) && instrumentFiles[index] != live.getCurrentFile())
+        live.loadFile (instrumentFiles[index]);
+}
+
+void ResonatorPanel::addInstrument()
+{
+    chooser = std::make_unique<juce::FileChooser> ("Faust-Instrument hinzufuegen",
+                                                   juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), "*.dsp");
+
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                          [safeThis = juce::Component::SafePointer<ResonatorPanel> (this)] (const juce::FileChooser& fc)
+                          {
+                              const auto source = fc.getResult();
+
+                              if (safeThis == nullptr || ! source.existsAsFile())
+                                  return;
+
+                              const auto folder = LiveEngine::getUserInstrumentFolder();
+                              folder.createDirectory();
+
+                              // Liegt die Datei schon im Ordner, wird sie nur geladen
+                              auto target = source.getParentDirectory() == folder ? source : folder.getChildFile (source.getFileName());
+
+                              if (target != source)
+                              {
+                                  if (target.existsAsFile())
+                                      target = folder.getNonexistentChildFile (source.getFileNameWithoutExtension(), ".dsp", false);
+
+                                  source.copyFileTo (target);
+                              }
+
+                              safeThis->live.loadFile (target);
+                              safeThis->updateInstrumentList();
+                          });
 }
 
 ResonatorPanel::~ResonatorPanel()
@@ -78,6 +169,7 @@ void ResonatorPanel::rebuild (int modelIndex)
 void ResonatorPanel::rebuildLive()
 {
     knobs.clear();
+    updateInstrumentList();
 
     if (const auto* program = live.getProgram())
     {
@@ -122,7 +214,14 @@ void ResonatorPanel::rebuildLive()
 
 void ResonatorPanel::timerCallback()
 {
-    if (currentModel != (int) getResonatorTypes().size() || live.getProgram() == nullptr)
+    if (! isLive())
+        return;
+
+    // Ordner alle 2 s neu einlesen: dort abgelegte Dateien erscheinen ohne Neustart
+    if (++timerTicks % 40 == 0)
+        updateInstrumentList();
+
+    if (live.getProgram() == nullptr)
         return;
 
     for (int i = 0; i < knobs.size(); ++i)
@@ -163,15 +262,35 @@ void ResonatorPanel::paint (juce::Graphics& g)
 {
     g.setColour (findColour (juce::Label::textColourId).withAlpha (0.6f));
     g.setFont (juce::FontOptions (13.0f));
-    g.drawText (description, getLocalBounds().removeFromTop (20), juce::Justification::centred);
+    auto area = getLocalBounds();
+
+    if (isLive())
+        area.removeFromTop (instrumentRowHeight + 2);
+
+    g.drawText (description, area.removeFromTop (20), juce::Justification::centred);
 }
 
 void ResonatorPanel::resized()
 {
+    auto area = getLocalBounds();
+
+    for (auto* c : std::initializer_list<juce::Component*> { &instrumentBox, &addButton, &folderButton })
+        c->setVisible (isLive());
+
+    if (isLive())
+    {
+        auto row = area.removeFromTop (instrumentRowHeight).reduced (2, 1);
+        folderButton.setBounds (row.removeFromRight (70));
+        row.removeFromRight (4);
+        addButton.setBounds (row.removeFromRight (110));
+        row.removeFromRight (4);
+        instrumentBox.setBounds (row);
+        area.removeFromTop (2);
+    }
+
     if (knobs.isEmpty())
         return;
 
-    auto area = getLocalBounds();
     area.removeFromTop (24);
 
     const auto cellWidth = area.getWidth() / knobs.size();

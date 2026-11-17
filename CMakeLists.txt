@@ -65,9 +65,11 @@ target_sources(PhysModSynth PRIVATE
     source/PluginProcessor.cpp
     source/live/LiveFaust.cpp
     source/presets/PresetManager.cpp
+    source/synth/Body.cpp
     source/synth/Effects.cpp
     source/synth/ResonatorVoice.cpp
     source/synth/SynthEngine.cpp
+    source/ui/BodyFileButton.cpp
     source/ui/FaustCodeView.cpp
     source/ui/MidiLearn.cpp
     source/ui/PresetBar.cpp
@@ -86,7 +88,9 @@ pms_add_resonators(PhysModSynth
     Tube
     Modal
     Flute
-    Sax)
+    Sax
+    Violin
+    Brass)
 
 # ------------------------------------------------------------------------------
 # Einkompilierte Ressourcen: GUI-Layout, Werks-Presets und Faust-Quelltexte
@@ -158,7 +162,7 @@ if (PMS_BUILD_TESTS)
 
     # 1. Nur die DSP-Schicht (ohne JUCE): Stabilitaet, Pegel und Stimmung jedes Modells
     add_executable(ResonatorTest tests/RenderTest.cpp)
-    pms_add_resonators(ResonatorTest String Tube Modal Flute Sax)
+    pms_add_resonators(ResonatorTest String Tube Modal Flute Sax Violin Brass)
     add_test(NAME Resonators COMMAND ResonatorTest)
 
     # 2. Das ganze Plugin: MIDI/MPE hinein, Audio heraus, Presets, DAW-Zustand
@@ -186,7 +190,7 @@ if (PMS_FAUST_LIVE_PROBE)
     get_filename_component(PMS_FAUST_ROOT "${PMS_FAUST_ROOT}" DIRECTORY)
 
     add_executable(FaustLiveProbe tests/FaustLiveProbe.cpp)
-    pms_add_resonators(FaustLiveProbe String Tube Modal Flute Sax)
+    pms_add_resonators(FaustLiveProbe String Tube Modal Flute Sax Violin Brass)
     target_include_directories(FaustLiveProbe PRIVATE "${PMS_FAUST_ROOT}/include")
     target_link_libraries(FaustLiveProbe PRIVATE "${PMS_FAUST_ROOT}/lib/faust.lib")
     target_compile_definitions(FaustLiveProbe PRIVATE PMS_PROBE_LLVM)

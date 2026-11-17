@@ -1,6 +1,7 @@
 #include "Parameters.h"
 
 #include "live/LiveFaust.h"
+#include "synth/Body.h"
 
 namespace pms
 {
@@ -86,6 +87,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     juce::NormalisableRange<float> rateRange (0.05f, 8.0f, 0.01f);
     rateRange.setSkewForCentre (1.0f);
 
+    // Body-Faltung (zuerst in der Kette)
+    fx->addChild (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { ids::bodyType, 1 }, "Body",
+                                                                BodyConvolution::getTypeNames(), 0));
+    addFx (ids::bodyMix,       "Body Mix",        unipolar, 0.0f);
     addFx (ids::pan,           "Pan",             { -1.0f, 1.0f, 0.001f }, 0.0f);
     addFx (ids::spread,        "Spread",          unipolar, 0.0f);
     addFx (ids::chorusRate,    "Chorus Rate",     rateRange, 0.8f, "Hz");

@@ -8,7 +8,7 @@
 // =============================================================================
 declare name "Mein Modell";                  // Anzeigename in der Resonator-Auswahl
 declare description "Kurzbeschreibung";      // Zeile unter der Auswahl
-declare visual "string";                     // Animation: string, clarinet, flute, sax, modal (weglassen = schlichte Welle)
+declare visual "string";                     // Animation: string, bowed, clarinet, flute, sax, brass, modal (weglassen = schlichte Welle)
 
 import("stdfaust.lib");
 // Stimmen-Schnittstelle: wird pro Stimme vom C++-Code gesetzt, keine Plugin-Parameter.

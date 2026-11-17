@@ -50,7 +50,7 @@ private:
     const Voice* loudestVoice() const;
     float maxPressure() const;
 
-    void paintString (juce::Graphics&, juce::Rectangle<float>);
+    void paintString (juce::Graphics&, juce::Rectangle<float>, bool bowed);
     void paintWind (juce::Graphics&, juce::Rectangle<float>, const juce::String& kind);
     void paintModal (juce::Graphics&, juce::Rectangle<float>);
     void paintGeneric (juce::Graphics&, juce::Rectangle<float>);

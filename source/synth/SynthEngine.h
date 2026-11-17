@@ -30,6 +30,9 @@ public:
     /** Das Live-Modell: Faust-Code, der im laufenden Plugin uebersetzt wird. */
     LiveEngine& getLive()                                    { return live; }
 
+    /** Body-Faltung (Korpus) im Effektteil. */
+    BodyConvolution& getBody()                               { return effects.getBody(); }
+
 private:
     void updateMidiMode (bool force);
 

@@ -114,6 +114,21 @@ int main()
             std::printf ("  %7.2f Hz: peak %.3f, gemessen %8.2f Hz (%+6.1f Cent)  %s\n",
                          (double) f, (double) peak, pitch, cents, ok ? "OK" : "FEHLER");
 
+            // Bei einem Fehler: wo klingt das Modell tatsaechlich? (grobe Suche ueber +-1.5 Oktaven)
+            if (! ok && finite && peak > 0.001f)
+            {
+                double best = -1.0, bestFreq = 0.0;
+
+                for (int c = -1800; c <= 1800; c += 10)
+                    if (const double m = magnitudeAt (tail, sampleRate, f * std::pow (2.0, c / 1200.0)); m > best)
+                    {
+                        best = m;
+                        bestFreq = f * std::pow (2.0, c / 1200.0);
+                    }
+
+                std::printf ("             staerkste Frequenz: %.1f Hz (%+.0f Cent)\n", bestFreq, 1200.0 * std::log2 (bestFreq / f));
+            }
+
             // Zur Information: Pegel bei f/2 und den ersten sechs Teiltoenen (relativ zum staerksten)
             const double ratios[7] = { 0.5, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0 };
             double levels[7] {}, strongest = 1.0e-30;

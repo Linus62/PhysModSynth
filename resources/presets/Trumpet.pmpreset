@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PhysModPreset name="Trumpet" version="1" model="Brass">
+  <Param id="masterGain" value="-8"/>
+  <Param id="Brass_lip_tension" value="0.55"/>
+  <Param id="Brass_brightness" value="0.6"/>
+  <Param id="Brass_mute" value="0"/>
+  <Param id="Brass_breath_noise" value="0.1"/>
+  <Param id="Brass_vibrato" value="0.15"/>
+  <Param id="Brass_attack" value="0.025"/>
+  <Param id="Brass_release" value="0.08"/>
+  <Param id="reverbMix" value="0.18"/>
+</PhysModPreset>

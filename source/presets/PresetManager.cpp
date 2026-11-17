@@ -205,6 +205,9 @@ std::unique_ptr<juce::XmlElement> PresetManager::createXml (const juce::String& 
         child->setAttribute ("value", (double) value);
     }
 
+    if (onCreateXml)
+        onCreateXml (*xml);
+
     return xml;
 }
 
@@ -236,6 +239,9 @@ void PresetManager::applyXml (const juce::XmlElement& xml)
         if (modelId == LiveEngine::modelId)
             setParameter (*modelParam, modelParam->convertTo0to1 ((float) types.size()));
     }
+
+    if (onApplyXml)
+        onApplyXml (xml);
 }
 
 } // namespace pms

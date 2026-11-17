@@ -42,6 +42,7 @@ public:
     std::span<const pms::VoiceMonitor> getVoiceMonitors() const   { return engine.getVoiceMonitors(); }
     juce::MidiKeyboardState& getKeyboardState()           { return magicState.getKeyboardState(); }   // Bildschirm-Keyboard
     pms::LiveEngine& getLive()                             { return engine.getLive(); }                 // Faust-Code zur Laufzeit
+    pms::BodyConvolution& getBody()                        { return engine.getBody(); }                 // Korpus-Faltung
 
     // MIDI Learn: Controller -> Regler (siehe ui/MidiLearn)
     pms::MidiMappings& getMidiMappings()                  { return *midiMappings; }

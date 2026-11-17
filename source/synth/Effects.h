@@ -3,10 +3,12 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 
+#include "Body.h"
+
 namespace pms
 {
 
-/** Effektkette hinter den Stimmen:  Chorus -> Delay -> Reverb -> Pan.
+/** Effektkette hinter den Stimmen:  Body-Faltung -> Chorus -> Delay -> Reverb -> Pan.
 
     Alle Effekte arbeiten auf der Summe der Stimmen. Steht ein Mix-Regler auf 0, wird der
     Effekt uebersprungen (kostet nichts und laesst das Signal unveraendert).
@@ -19,6 +21,8 @@ public:
 
     void prepare (double sampleRate, int maxBlockSize);
     void process (juce::AudioBuffer<float>& buffer);
+
+    BodyConvolution& getBody()                  { return body; }
 
 private:
     void processChorus (juce::dsp::AudioBlock<float>& block);
@@ -45,6 +49,7 @@ private:
     juce::dsp::Chorus<float> chorus;
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> delay { 1 };
     juce::dsp::Reverb reverb;
+    BodyConvolution body;
 
     juce::SmoothedValue<float> delaySamples, delayWet, panLeft, panRight;
     float delayDamping[2] {};               // Tiefpass in der Rueckkopplung: Echos werden dunkler

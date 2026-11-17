@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PhysModPreset name="Cello" version="1" model="Violin">
+  <Param id="masterGain" value="-5"/>
+  <Param id="Violin_bow_force" value="0.55"/>
+  <Param id="Violin_bow_position" value="0.16"/>
+  <Param id="Violin_brightness" value="0.45"/>
+  <Param id="Violin_vibrato" value="0.3"/>
+  <Param id="Violin_bow_noise" value="0.25"/>
+  <Param id="Violin_attack" value="0.12"/>
+  <Param id="Violin_release" value="0.3"/>
+  <Param id="bodyType" value="1"/>
+  <Param id="bodyMix" value="0.7"/>
+  <Param id="reverbMix" value="0.2"/>
+  <Param id="reverbSize" value="0.75"/>
+</PhysModPreset>

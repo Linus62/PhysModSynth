@@ -70,6 +70,25 @@ public:
 
     /** Ist libfaust geladen? Sonst nennt getUnavailableReason() den Grund. */
     static bool isAvailable();
+
+    //==========================================================================
+    // Eigene Instrumente: .dsp-Dateien im Benutzerordner, ohne neu zu bauen spielbar.
+    // Windows: %APPDATA%\PhysModSynth\Instruments
+
+    static juce::File getUserInstrumentFolder();
+    static void setUserInstrumentFolder (const juce::File& folder);     // nur fuer Tests
+    static juce::Array<juce::File> getUserInstruments();                // alphabetisch
+    static juce::File findUserInstrument (const juce::String& fileName); // leer, wenn nicht vorhanden
+
+    /** Laedt eine .dsp-Datei als klingendes Modell (Regler auf ihre Standardwerte). */
+    bool loadFile (const juce::File& file);
+
+    /** Die Datei, aus der der Code stammt bzw. in die "Speichern" schreibt (leer = nicht gespeichert). */
+    juce::File getCurrentFile() const;
+    void setCurrentFile (const juce::File& file);
+
+    /** Schreibt den Entwurf in die aktuelle Datei. */
+    bool saveToCurrentFile();
     static juce::String getUnavailableReason();
 
     //==========================================================================
@@ -151,6 +170,7 @@ private:
 
     juce::CriticalSection textLock;
     juce::String draft, runningCode, messages;
+    juce::File currentFile;
     std::atomic<bool> draftNeedsCompile { false };
     bool discardOldValues = false;
 

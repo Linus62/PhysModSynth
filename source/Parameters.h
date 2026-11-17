@@ -20,6 +20,8 @@ namespace ids
     inline const juce::String masterGain { "masterGain" };  // Ausgangspegel in dB
 
     // Effekte (Summe aller Stimmen) - siehe synth/Effects
+    inline const juce::String bodyType      { "bodyType" };       // Korpus fuer die Body-Faltung (siehe synth/Body)
+    inline const juce::String bodyMix       { "bodyMix" };
     inline const juce::String pan           { "pan" };            // -1 = links ... +1 = rechts
     inline const juce::String spread        { "spread" };         // Stimmen nach Tonhoehe im Stereobild verteilen
     inline const juce::String chorusRate    { "chorusRate" };

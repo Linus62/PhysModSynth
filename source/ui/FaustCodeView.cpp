@@ -79,7 +79,7 @@ FaustCodeView::FaustCodeView (PhysModSynthProcessor& p)
     output.setColour (juce::TextEditor::outlineColourId, panel);
     output.setColour (juce::TextEditor::focusedOutlineColourId, panel);
 
-    for (auto* b : { &modelButton, &libraryButton, &copyButton, &editLiveButton, &templateButton, &revertButton, &saveButton, &errorLineButton })
+    for (auto* b : { &modelButton, &libraryButton, &copyButton, &editLiveButton, &templateButton, &revertButton, &saveButton, &saveAsButton, &errorLineButton })
     {
         b->setColour (juce::TextButton::buttonColourId, panel);
         b->setColour (juce::TextButton::buttonOnColourId, accent);
@@ -94,7 +94,8 @@ FaustCodeView::FaustCodeView (PhysModSynthProcessor& p)
     editLiveButton.setTooltip ("Kopiert diesen Code ins Live-Modell und waehlt es aus. Das feste Modell bleibt unveraendert.");
     templateButton.setTooltip ("Den Code eines festen Modells als Ausgangspunkt in den Editor laden");
     revertButton.setTooltip ("Die vorherige Version, die sich uebersetzen liess, wiederherstellen");
-    saveButton.setTooltip ("Den Code als .dsp-Datei speichern - im Ordner dsp/ wird daraus ein festes Modell");
+    saveButton.setTooltip ("In die Datei speichern, aus der der Code stammt (Strg+S)");
+    saveAsButton.setTooltip ("Unter neuem Namen speichern - im Ordner fuer eigene Instrumente erscheint er in der Auswahl");
     errorLineButton.setTooltip ("Zur Zeile springen, die der Compiler bemaengelt");
     errorLineButton.setColour (juce::TextButton::textColourOffId, bad);
 
@@ -104,7 +105,8 @@ FaustCodeView::FaustCodeView (PhysModSynthProcessor& p)
     editLiveButton.onClick = [this] { editInLiveModel(); };
     templateButton.onClick = [this] { showTemplateMenu(); };
     revertButton.onClick = [this] { revert(); };
-    saveButton.onClick = [this] { saveAs(); };
+    saveButton.onClick = [this] { save(); };
+    saveAsButton.onClick = [this] { saveAs(); };
     errorLineButton.onClick = [this] { jumpToErrorLine(); };
 
     hint.setColour (juce::Label::textColourId, dimText);
@@ -206,6 +208,7 @@ void FaustCodeView::updateLiveStatus()
     templateButton.setVisible (editing);
     revertButton.setVisible (editing);
     saveButton.setVisible (editing);
+    saveAsButton.setVisible (editing);
     output.setVisible (editing);
 
     revertButton.setEnabled (live.canRevert());
@@ -356,19 +359,33 @@ void FaustCodeView::jumpToErrorLine()
     editor.scrollToKeepCaretOnScreen();
 }
 
+void FaustCodeView::save()
+{
+    // Stammt der Code aus einer Datei, dorthin schreiben - sonst nach dem Namen fragen
+    if (live.getCurrentFile() == juce::File())
+    {
+        saveAs();
+        return;
+    }
+
+    if (isTimerRunning())
+        timerCallback();
+
+    const bool written = live.saveToCurrentFile();
+    output.setColour (juce::TextEditor::textColourId, written ? good : bad);
+    output.setText ((written ? "Gespeichert: " : "Konnte nicht speichern: ") + live.getCurrentFile().getFullPathName(), false);
+}
+
 void FaustCodeView::saveAs()
 {
-    // Vorschlag: der Ordner dsp/ des Projekts, aus dem dieses Plugin gebaut wurde
-    juce::File folder;
+    // Vorschlag: der Ordner fuer eigene Instrumente - dort erscheint die Datei sofort in der Auswahl
+    const auto folder = LiveEngine::getUserInstrumentFolder();
+    folder.createDirectory();
 
-   #ifdef PMS_DSP_DIR
-    folder = juce::File (PMS_DSP_DIR);
-   #endif
+    const auto current = live.getCurrentFile();
+    const auto suggestion = current != juce::File() ? current : folder.getChildFile ("Mein Instrument.dsp");
 
-    if (! folder.isDirectory())
-        folder = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
-
-    fileChooser = std::make_unique<juce::FileChooser> ("Faust-Code speichern", folder.getChildFile ("MeinModell.dsp"), "*.dsp");
+    fileChooser = std::make_unique<juce::FileChooser> ("Faust-Instrument speichern", suggestion, "*.dsp");
 
     fileChooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
                               [safeThis = juce::Component::SafePointer<FaustCodeView> (this)] (const juce::FileChooser& chooser)
@@ -379,16 +396,34 @@ void FaustCodeView::saveAs()
                                       return;
 
                                   const auto target = file.withFileExtension ("dsp");
-                                  const bool written = target.replaceWithText (safeThis->document.getAllContent(), false, false, "\n");
-                                  const auto name = target.getFileNameWithoutExtension();
+                                  const bool written = target.replaceWithText (safeThis->document.getAllContent(), false, false, nullptr);
+                                  const bool inUserFolder = target.getParentDirectory() == LiveEngine::getUserInstrumentFolder();
+
+                                  if (written)
+                                      safeThis->live.setCurrentFile (target);
 
                                   safeThis->output.setColour (juce::TextEditor::textColourId, written ? good : bad);
-                                  safeThis->output.setText (written ? "Gespeichert: " + target.getFullPathName() + "\n\n"
-                                                                        "Damit daraus ein festes Modell wird: die Datei muss in dsp/ liegen, dann in CMakeLists.txt\n"
-                                                                        "bei pms_add_resonators(...) den Namen " + name + " HINTEN anhaengen (zweimal) und neu bauen."
-                                                                    : "Die Datei konnte nicht geschrieben werden: " + target.getFullPathName(),
+                                  safeThis->output.setText (! written ? "Die Datei konnte nicht geschrieben werden: " + target.getFullPathName()
+                                                                      : "Gespeichert: " + target.getFullPathName() + "\n\n"
+                                                                        + (inUserFolder ? juce::String ("Das Instrument steht jetzt in der Auswahl der eigenen Instrumente (Resonator \"Live (Faust)\").\n")
+                                                                                        : juce::String ("Hinweis: Nur Dateien im Ordner fuer eigene Instrumente erscheinen in der Auswahl:\n"
+                                                                                                        + LiveEngine::getUserInstrumentFolder().getFullPathName() + "\n"))
+                                                                        + "Ein festes, automatisierbares Modell wird daraus, wenn die Datei in dsp/ des Projekts liegt\n"
+                                                                          "und ihr Name in CMakeLists.txt bei pms_add_resonators(...) HINTEN steht (zweimal); dann neu bauen.",
                                                             false);
                               });
+}
+
+bool FaustCodeView::keyPressed (const juce::KeyPress& key)
+{
+    // Strg+S speichert (nur beim Live-Modell)
+    if (key == juce::KeyPress ('s', juce::ModifierKeys::commandModifier, 0) && isLive() && shown == Shown::model)
+    {
+        save();
+        return true;
+    }
+
+    return false;
 }
 
 //==============================================================================
@@ -413,11 +448,11 @@ void FaustCodeView::resized()
         bar.removeFromLeft (4);
     }
 
-    for (auto* b : { &templateButton, &revertButton, &saveButton })
+    for (auto* b : { &templateButton, &revertButton, &saveButton, &saveAsButton })
     {
         if (b->isVisible())
         {
-            b->setBounds (bar.removeFromLeft (b == &saveButton ? 130 : 100));
+            b->setBounds (bar.removeFromLeft (b == &saveAsButton ? 120 : (b == &saveButton ? 84 : 96)));
             bar.removeFromLeft (4);
         }
     }
