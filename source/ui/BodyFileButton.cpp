@@ -25,7 +25,7 @@ void BodyFileButtonItem::timerCallback()
         return;
 
     const auto status = processor->getBody().getStatus();
-    button.setTooltip ("Eigene Korpus-Impulsantwort laden (WAV, AIFF, FLAC).\nGeladen: "
+    button.setTooltip (TRANS ("Load your own body impulse response (WAV, AIFF, FLAC).") + "\n" + TRANS ("Loaded:") + " "
                        + (status.isNotEmpty() ? status : juce::String ("-")));
 }
 
@@ -39,7 +39,7 @@ void BodyFileButtonItem::chooseFile()
     if (! start.existsAsFile())
         start = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
 
-    chooser = std::make_unique<juce::FileChooser> ("Korpus-Impulsantwort waehlen", start, "*.wav;*.aif;*.aiff;*.flac");
+    chooser = std::make_unique<juce::FileChooser> (TRANS ("Choose body impulse response"), start, "*.wav;*.aif;*.aiff;*.flac");
 
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                           [safeThis = juce::Component::SafePointer<juce::Component> (this), this] (const juce::FileChooser& fc)

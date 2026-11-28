@@ -76,7 +76,7 @@ private:
     bool dragged = false;
     const Link* hovered = nullptr;
 
-    juce::TextButton backButton { "Zurueck" }, topButton { "process" };
+    juce::TextButton backButton { TRANS ("Back") }, topButton { "process" };
     juce::Label title;
     juce::ThreadPool pool { juce::ThreadPoolOptions{}.withNumberOfThreads (1).withThreadName ("Faust-Diagramm") };
 

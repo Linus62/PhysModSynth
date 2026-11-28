@@ -4,6 +4,7 @@
 #include "Parameters.h"
 #include "ui/BodyFileButton.h"
 #include "ui/FaustCodeView.h"
+#include "ui/LanguageBox.h"
 #include "ui/MidiLearn.h"
 #include "ui/PresetBar.h"
 #include "ui/ResonatorPanel.h"
@@ -131,6 +132,7 @@ void PhysModSynthProcessor::initialiseBuilder (foleys::MagicGUIBuilder& builder)
     builder.registerFactory ("MidiLearnBox", &pms::MidiLearnBoxItem::factory);
     builder.registerFactory ("ResonatorView", &pms::ResonatorViewItem::factory);
     builder.registerFactory ("ResonatorPanel", &pms::ResonatorPanelItem::factory);
+    builder.registerFactory ("LanguageBox", &pms::LanguageBoxItem::factory);
 }
 
 //==============================================================================

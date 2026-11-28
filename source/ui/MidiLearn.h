@@ -39,7 +39,7 @@ struct MidiActivity
     /** z.B. "Pitchbend K3" */
     static juce::String describe (juce::uint32 code)
     {
-        const auto channel = " K" + juce::String (channelOf (code));
+        const auto channel = " " + TRANS ("Ch") + juce::String (channelOf (code));
 
         switch (kindOf (code))
         {

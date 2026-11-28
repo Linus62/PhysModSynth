@@ -25,10 +25,10 @@ ResonatorPanel::ResonatorPanel (juce::AudioProcessorValueTreeState& s, LiveEngin
     instrumentBox.setColour (juce::ComboBox::textColourId, juce::Colour (0xFFF2F2F2));
     instrumentBox.setColour (juce::ComboBox::outlineColourId, juce::Colour (0xFF3A404B));
     instrumentBox.setColour (juce::ComboBox::arrowColourId, juce::Colour (0xFFE0A030));
-    instrumentBox.setTooltip ("Eigene Instrumente: die .dsp-Dateien im Ordner " + LiveEngine::getUserInstrumentFolder().getFullPathName());
+    instrumentBox.setTooltip (TRANS ("Your own instruments: the .dsp files in the folder") + " " + LiveEngine::getUserInstrumentFolder().getFullPathName());
     instrumentBox.onChange = [this] { instrumentChosen(); };
-    addButton.setTooltip ("Eine .dsp-Datei in den Instrumente-Ordner kopieren und laden");
-    folderButton.setTooltip ("Den Instrumente-Ordner im Explorer oeffnen - neue .dsp-Dateien dort erscheinen von selbst in der Auswahl");
+    addButton.setTooltip (TRANS ("Copy a .dsp file into the instruments folder and load it"));
+    folderButton.setTooltip (TRANS ("Open the instruments folder in Explorer - new .dsp files there appear in the selection by themselves"));
     addButton.onClick = [this] { addInstrument(); };
     folderButton.onClick = []
     {
@@ -55,7 +55,7 @@ void ResonatorPanel::updateInstrumentList()
     {
         instrumentFiles = files;
         instrumentBox.clear (juce::dontSendNotification);
-        instrumentBox.addItem ("- nicht gespeichert -", 1);
+        instrumentBox.addItem (TRANS ("- not saved -"), 1);
         instrumentBox.setItemEnabled (1, false);
 
         for (int i = 0; i < files.size(); ++i)
@@ -76,7 +76,7 @@ void ResonatorPanel::instrumentChosen()
 
 void ResonatorPanel::addInstrument()
 {
-    chooser = std::make_unique<juce::FileChooser> ("Faust-Instrument hinzufuegen",
+    chooser = std::make_unique<juce::FileChooser> (TRANS ("Add Faust instrument"),
                                                    juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), "*.dsp");
 
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
@@ -124,7 +124,7 @@ ResonatorPanel::Knob* ResonatorPanel::addKnob (const ResonatorParam& p)
 
     knob->label.setText (juce::String (p.name), juce::dontSendNotification);
     knob->label.setJustificationType (juce::Justification::centred);
-    knob->slider.setTooltip (juce::String::fromUTF8 (p.tooltip.c_str()));
+    knob->slider.setTooltip (TRANS (juce::String::fromUTF8 (p.tooltip.c_str())));
     knob->slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 72, 18);
 
     addAndMakeVisible (knob->label);
@@ -148,7 +148,7 @@ void ResonatorPanel::rebuild (int modelIndex)
         return;
 
     const auto& type = types[(size_t) modelIndex];
-    description = juce::String::fromUTF8 (type.description.c_str());
+    description = TRANS (juce::String::fromUTF8 (type.description.c_str()));
 
     knobs.clear();
 
@@ -174,7 +174,7 @@ void ResonatorPanel::rebuildLive()
 
     if (const auto* program = live.getProgram())
     {
-        description = juce::String::fromUTF8 (program->description.c_str());
+        description = TRANS (juce::String::fromUTF8 (program->description.c_str()));
 
         for (size_t i = 0; i < program->params.size(); ++i)
         {
@@ -201,8 +201,8 @@ void ResonatorPanel::rebuildLive()
     }
     else
     {
-        description = LiveEngine::isAvailable() ? juce::String ("Live-Modell: noch kein Code uebersetzt - der Knopf \"Faust Code\" oeffnet den Editor")
-                                                : "Live-Modell nicht verfuegbar: " + LiveEngine::getUnavailableReason();
+        description = LiveEngine::isAvailable() ? TRANS ("Live model: no code compiled yet - the \"Faust Code\" button opens the editor")
+                                                : TRANS ("Live model not available:") + " " + LiveEngine::getUnavailableReason();
     }
 
     // Die Werte koennen sich auch ohne das GUI aendern (MIDI-Controller): regelmaessig nachfuehren
@@ -237,6 +237,49 @@ juce::String ResonatorPanel::getParameterIdAt (juce::Point<int> position) const
             return knob->parameterId;
 
     return {};
+}
+
+void ResonatorPanel::KnobLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height, float sliderPos,
+                                                        float rotaryStartAngle, float rotaryEndAngle, juce::Slider& slider)
+{
+    const auto outline = slider.findColour (juce::Slider::rotarySliderOutlineColourId);
+    const auto fill    = slider.findColour (juce::Slider::rotarySliderFillColourId);
+
+    const auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat().reduced (6.0f);
+    const auto radius = juce::jmin (bounds.getWidth(), bounds.getHeight()) * 0.5f;
+
+    if (radius < 6.0f)
+        return;
+
+    const auto centre = bounds.getCentre();
+    const auto lineW = juce::jlimit (2.5f, 4.0f, radius * 0.12f);
+    const auto arcRadius = radius - lineW * 0.5f;
+    const auto toAngle = rotaryStartAngle + sliderPos * (rotaryEndAngle - rotaryStartAngle);
+    const juce::PathStrokeType arcStroke (lineW, juce::PathStrokeType::curved, juce::PathStrokeType::butt);
+
+    // Hintergrund-Bogen und Wert-Bogen
+    juce::Path track, value;
+    track.addCentredArc (centre.x, centre.y, arcRadius, arcRadius, 0.0f, rotaryStartAngle, rotaryEndAngle, true);
+    value.addCentredArc (centre.x, centre.y, arcRadius, arcRadius, 0.0f, rotaryStartAngle, toAngle, true);
+    g.setColour (outline);
+    g.strokePath (track, arcStroke);
+    g.setColour (fill);
+    g.strokePath (value, arcStroke);
+
+    // Knopf mit Verlauf und Rand (wie FoleysFinest)
+    const auto knobRadius = juce::jmax (4.0f, arcRadius - lineW * 2.5f);
+    g.setGradientFill (juce::ColourGradient (outline.brighter(), centre.x + lineW * 2.0f, centre.y - lineW * 4.0f,
+                                             outline, centre.x + knobRadius, centre.y + knobRadius, true));
+    g.fillEllipse (juce::Rectangle<float> (knobRadius * 2.0f, knobRadius * 2.0f).withCentre (centre));
+    g.setColour (outline.brighter());
+    g.drawEllipse (juce::Rectangle<float> (knobRadius * 1.7f, knobRadius * 1.7f).withCentre (centre), 1.5f);
+
+    // Zeiger in der Fuellfarbe
+    juce::Path pointer;
+    pointer.startNewSubPath (centre.getPointOnCircumference (knobRadius * 0.8f, toAngle));
+    pointer.lineTo (centre.getPointOnCircumference (knobRadius * 0.35f, toAngle));
+    g.setColour (fill);
+    g.strokePath (pointer, juce::PathStrokeType (lineW, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
 std::vector<ResonatorPanel::KnobArea> ResonatorPanel::getKnobAreas() const

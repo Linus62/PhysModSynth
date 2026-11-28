@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------
-name: "Saxophon"
+name: "Saxophone"
 Code generated with Faust 2.88.0 (https://faust.grame.fr)
 Compilation options: -a C:/Projekte/PhysModSynth/dsp/faust_arch.h -lang cpp -i -fpga-mem-th 4 -ct 1 -cn FaustSax -es 1 -mcd 16 -mdd 1024 -mdy 33 -single -ftz 0
 ------------------------------------------------------------ */
@@ -694,7 +694,7 @@ class FaustSax : public dsp {
 		m->declare("delays.lib/fdelayltv:author", "Julius O. Smith III");
 		m->declare("delays.lib/name", "Faust Delay Library");
 		m->declare("delays.lib/version", "1.2.0");
-		m->declare("description", "Saxophon: konisches Rohr mit Rohrblatt (alle Teiltoene, kraeftiger Klang)");
+		m->declare("description", "Saxophone: conical tube with reed (all harmonics, strong sound)");
 		m->declare("envelopes.lib/asr:author", "Yann Orlarey, Stéphane Letz");
 		m->declare("envelopes.lib/author", "GRAME");
 		m->declare("envelopes.lib/copyright", "GRAME");
@@ -730,7 +730,7 @@ class FaustSax : public dsp {
 		m->declare("maths.lib/license", "LicenseRef-LGPL-2.1-or-later-with-Faust-exception");
 		m->declare("maths.lib/name", "Faust Math Library");
 		m->declare("maths.lib/version", "2.9.0");
-		m->declare("name", "Saxophon");
+		m->declare("name", "Saxophone");
 		m->declare("noises.lib/name", "Faust Noise Generator Library");
 		m->declare("noises.lib/version", "1.6.0");
 		m->declare("oscillators.lib/name", "Faust Oscillator Library");
@@ -865,17 +865,17 @@ class FaustSax : public dsp {
 	}
 	
 	virtual void buildUserInterface(UI* ui_interface) {
-		ui_interface->openVerticalBox("Saxophon");
+		ui_interface->openVerticalBox("Saxophone");
 		ui_interface->declare(&fHslider8, "scale", "log");
 		ui_interface->declare(&fHslider8, "unit", "s");
 		ui_interface->addHorizontalSlider("Attack", &fHslider8, FAUSTFLOAT(0.03f), FAUSTFLOAT(0.002f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
-		ui_interface->declare(&fHslider0, "tooltip", "Hoehenverlust am Schallbecher");
+		ui_interface->declare(&fHslider0, "tooltip", "Treble loss at the bell");
 		ui_interface->addHorizontalSlider("Bell Damping", &fHslider0, FAUSTFLOAT(0.3f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
-		ui_interface->declare(&fHslider5, "tooltip", "Rauschen und Rauheit im Atem");
+		ui_interface->declare(&fHslider5, "tooltip", "Noise and roughness in the breath");
 		ui_interface->addHorizontalSlider("Growl", &fHslider5, FAUSTFLOAT(0.15f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
-		ui_interface->declare(&fHslider4, "tooltip", "Lage des Blatts auf dem Konus - praegt die Formanten");
+		ui_interface->declare(&fHslider4, "tooltip", "Position of the reed on the cone - shapes the formants");
 		ui_interface->addHorizontalSlider("Mouthpiece", &fHslider4, FAUSTFLOAT(0.2f), FAUSTFLOAT(0.05f), FAUSTFLOAT(0.5f), FAUSTFLOAT(0.001f));
-		ui_interface->declare(&fHslider2, "tooltip", "Steilheit der Blatt-Kennlinie");
+		ui_interface->declare(&fHslider2, "tooltip", "Steepness of the reed curve");
 		ui_interface->addHorizontalSlider("Reed Stiffness", &fHslider2, FAUSTFLOAT(0.5f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
 		ui_interface->declare(&fHslider7, "scale", "log");
 		ui_interface->declare(&fHslider7, "unit", "s");

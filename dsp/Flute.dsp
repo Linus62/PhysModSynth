@@ -1,5 +1,5 @@
-declare name "Floete";
-declare description "Querfloete: beidseitig offenes Rohr, angeblasen ueber einen Luftstrahl";
+declare name "Flute";
+declare description "Transverse flute: tube open at both ends, excited by an air jet";
 declare visual "flute";
 
 import("stdfaust.lib");
@@ -17,10 +17,10 @@ v = environment {
 
 
 // ---- Modell-Parameter -------------------------------------------------------
-embouchure  = hslider("Embouchure [tooltip:Laufzeit des Luftstrahls zur Kante. 0.5 = Grundton, kleiner = ueberblasen]", 0.5, 0.2, 0.6, 0.001) : si.smoo;
-brightness  = hslider("Brightness [tooltip:Hoehenverlust im Rohr und bei der Abstrahlung]", 0.5, 0, 1, 0.001) : si.smoo;
-breathNoise = hslider("Breath Noise [tooltip:Anblasgeraeusch (Turbulenz an der Kante)]", 0.3, 0, 1, 0.001) : si.smoo;
-vibrato     = hslider("Vibrato [tooltip:Tiefe des Atem-Vibratos (5 Hz)]", 0.15, 0, 1, 0.001) : si.smoo;
+embouchure  = hslider("Embouchure [tooltip:Travel time of the air jet to the edge. 0.5 = fundamental, smaller = overblown]", 0.5, 0.2, 0.6, 0.001) : si.smoo;
+brightness  = hslider("Brightness [tooltip:Treble loss in the tube and at radiation]", 0.5, 0, 1, 0.001) : si.smoo;
+breathNoise = hslider("Breath Noise [tooltip:Breath noise (turbulence at the edge)]", 0.3, 0, 1, 0.001) : si.smoo;
+vibrato     = hslider("Vibrato [tooltip:Depth of the breath vibrato (5 Hz)]", 0.15, 0, 1, 0.001) : si.smoo;
 attack      = hslider("Attack [unit:s][scale:log]", 0.05, 0.002, 1, 0.001);
 release     = hslider("Release [unit:s][scale:log]", 0.1, 0.005, 2, 0.001);
 

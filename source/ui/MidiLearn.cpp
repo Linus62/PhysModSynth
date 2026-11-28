@@ -59,7 +59,7 @@ std::vector<MidiMappings::Entry> MidiMappings::getEntries() const
             continue;
 
         if (e.parameterId.startsWith (livePrefix))
-            e.name = juce::String (LiveEngine::modelName) + ": " + e.parameterId.fromFirstOccurrenceOf (livePrefix, false, false);
+            e.name = TRANS (LiveEngine::modelName) + ": " + e.parameterId.fromFirstOccurrenceOf (livePrefix, false, false);
         else if (auto* parameter = processor.getParameters().getParameter (e.parameterId))
             e.name = (e.parameterId.contains ("_") ? e.parameterId.upToFirstOccurrenceOf ("_", false, false) + ": " : juce::String())
                    + parameter->getName (64);
@@ -406,18 +406,12 @@ bool MidiLearnBox::isShowingOtherMessage() const
 
 void MidiLearnBox::updateTooltip()
 {
-    juce::String tip ("MIDI Learn: einen Regler am Controller bewegen (dabei keine Taste spielen), dann dieses Feld "
-                      "mit der Maus auf einen Drehknopf ziehen. Anklicken zeigt die Zuordnungen und entfernt sie.");
+    auto tip = TRANS ("MIDI Learn: move a control on your controller (without playing a key), then drag this field onto a knob with the mouse. Clicking shows the assignments and removes them.");
 
     if (shownActivity == 0)
-        tip << "\n\nBisher ist keine MIDI-Nachricht angekommen (ausser evtl. Noten). Pruefen: In Cubase den MIDI-Eingang "
-               "der Instrumentenspur (\"All MIDI Inputs\" oder das Geraet) - ein Geraet, das als Mackie Control bzw. "
-               "MIDI Remote eingerichtet ist, geht an Cubase und nicht an die Spur. In der Standalone-Version: "
-               "Options > Audio/MIDI Settings > MIDI-Eingang aktivieren.";
+        tip << "\n\n" << TRANS ("No MIDI message has arrived yet (except perhaps notes). Check: in Cubase the MIDI input of the instrument track (\"All MIDI Inputs\" or the device) - a device set up as Mackie Control or MIDI Remote goes to Cubase, not to the track. In the standalone version: Options > Audio/MIDI Settings > enable the MIDI input.");
     else if (isShowingOtherMessage())
-        tip << "\n\nZuletzt angekommen: " << MidiActivity::describe (shownActivity) << " - lernbar sind nur Controller (CC). "
-               "Mackie-Control-Geraete senden fuer Fader Pitchbend (Kanal = Fader). Den Controller in einen CC-Modus "
-               "umschalten (beim M-VAVE SMC-Mixer z.B. SHIFT + [ > ]).";
+        tip << "\n\n" << TRANS ("Last received: %1 - only controllers (CC) can be learned. Mackie Control devices send pitch bend for faders (channel = fader). Switch the controller to a CC mode (on the M-VAVE SMC-Mixer e.g. SHIFT + [ > ]).").replace ("%1", MidiActivity::describe (shownActivity));
 
     setTooltip (tip);
 }
@@ -441,7 +435,7 @@ void MidiLearnBox::paint (juce::Graphics& g)
     {
         // Es kommt MIDI an, aber kein CC - z.B. Fader eines Mackie-Control-Geraets (Pitchbend)
         g.setColour (juce::Colour (0xFFE8736B));
-        g.drawText ("kein CC empfangen", textArea.removeFromTop (textArea.getHeight() / 2), juce::Justification::centred);
+        g.drawText (TRANS ("no CC received"), textArea.removeFromTop (textArea.getHeight() / 2), juce::Justification::centred);
         g.setFont (juce::FontOptions (13.0f));
         g.setColour (text);
         g.drawText (MidiActivity::describe (shownActivity), textArea, juce::Justification::centred);
@@ -455,7 +449,7 @@ void MidiLearnBox::paint (juce::Graphics& g)
     g.setFont (juce::FontOptions (14.0f));
     g.setColour (usable ? text : dimText);
     g.drawText (shownController == timbreController ? juce::String ("CC 74 = Timbre")
-                                                    : (usable ? "CC " + juce::String (shownController) + "  ziehen" : juce::String ("Regler bewegen")),
+                                                    : (usable ? "CC " + juce::String (shownController) + "  " + TRANS ("drag") : TRANS ("move a control")),
                 textArea, juce::Justification::centred);
 }
 
@@ -491,7 +485,7 @@ void MidiLearnBox::showMenu()
     const auto entries = processor.getMidiMappings().getEntries();
 
     juce::PopupMenu menu;
-    menu.addSectionHeader (entries.empty() ? "Keine Controller zugeordnet" : "Zuordnung entfernen");
+    menu.addSectionHeader (entries.empty() ? TRANS ("No controllers assigned") : TRANS ("Remove assignment"));
 
     for (size_t i = 0; i < entries.size(); ++i)
         menu.addItem ((int) i + 1, "CC " + juce::String (entries[i].cc) + "   ->   " + entries[i].name);
@@ -499,7 +493,7 @@ void MidiLearnBox::showMenu()
     if (! entries.empty())
     {
         menu.addSeparator();
-        menu.addItem (10000, "Alle Zuordnungen entfernen");
+        menu.addItem (10000, TRANS ("Remove all assignments"));
     }
 
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),

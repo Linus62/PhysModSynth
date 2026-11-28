@@ -61,6 +61,7 @@ juce_add_plugin(PhysModSynth
     VST3_COPY_DIR               "${PMS_VST3_DIR}")
 
 target_sources(PhysModSynth PRIVATE
+    source/Language.cpp
     source/Parameters.cpp
     source/PluginProcessor.cpp
     source/live/LiveFaust.cpp
@@ -72,6 +73,7 @@ target_sources(PhysModSynth PRIVATE
     source/ui/BodyFileButton.cpp
     source/ui/FaustCodeView.cpp
     source/ui/FaustDiagramView.cpp
+    source/ui/LanguageBox.cpp
     source/ui/MidiLearn.cpp
     source/ui/PresetBar.cpp
     source/ui/ResonatorPanel.cpp
@@ -105,6 +107,7 @@ file(GLOB PMS_FAUST_SOURCES CONFIGURE_DEPENDS
 
 juce_add_binary_data(PhysModSynthData SOURCES
     resources/magic.xml
+    resources/lang/de.txt
     ${PMS_FACTORY_PRESETS}
     ${PMS_FAUST_SOURCES})
 
@@ -172,6 +175,7 @@ if (PMS_BUILD_TESTS)
     target_link_libraries(PluginTest PRIVATE PhysModSynth)
     target_include_directories(PluginTest PRIVATE $<TARGET_PROPERTY:PhysModSynth,INCLUDE_DIRECTORIES>)
     target_compile_definitions(PluginTest PRIVATE $<TARGET_PROPERTY:PhysModSynth,COMPILE_DEFINITIONS>)
+    target_compile_definitions(PluginTest PRIVATE PMS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME Plugin COMMAND PluginTest)
 endif ()
 

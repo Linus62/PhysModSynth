@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------
-name: "Violine"
+name: "Violin"
 Code generated with Faust 2.88.0 (https://faust.grame.fr)
 Compilation options: -a C:/Projekte/PhysModSynth/dsp/faust_arch.h -lang cpp -i -fpga-mem-th 4 -ct 1 -cn FaustViolin -es 1 -mcd 16 -mdd 1024 -mdy 33 -single -ftz 0
 ------------------------------------------------------------ */
@@ -652,6 +652,7 @@ class FaustViolin : public dsp {
 	FAUSTFLOAT fHslider0;
 	float fRec2[2];
 	float fRec3[2];
+	float fVec1[2];
 	FAUSTFLOAT fHslider1;
 	float fRec6[2];
 	FAUSTFLOAT fHslider2;
@@ -659,18 +660,17 @@ class FaustViolin : public dsp {
 	float fConst9;
 	float fConst10;
 	int iRec9[2];
-	float fVec1[2];
+	float fVec2[2];
 	float fConst11;
 	float fRec8[2];
 	FAUSTFLOAT fHslider3;
 	float fRec10[2];
 	FAUSTFLOAT fButton0;
-	float fVec2[2];
+	float fVec3[2];
 	int iRec11[2];
 	FAUSTFLOAT fHslider4;
 	float fRec12[2];
 	FAUSTFLOAT fHslider5;
-	float fVec3[2];
 	int IOTA0;
 	float fVec4[8192];
 	float fConst12;
@@ -758,7 +758,7 @@ class FaustViolin : public dsp {
 		m->declare("delays.lib/fdelayltv:author", "Julius O. Smith III");
 		m->declare("delays.lib/name", "Faust Delay Library");
 		m->declare("delays.lib/version", "1.2.0");
-		m->declare("description", "Gestrichene Saite: Bogen-Reibung in der Rueckkopplung (Wellenleiter nach Smith / STK)");
+		m->declare("description", "Bowed string: bow friction in the feedback loop (waveguide after Smith / STK)");
 		m->declare("envelopes.lib/asr:author", "Yann Orlarey, Stéphane Letz");
 		m->declare("envelopes.lib/author", "GRAME");
 		m->declare("envelopes.lib/copyright", "GRAME");
@@ -812,7 +812,7 @@ class FaustViolin : public dsp {
 		m->declare("maths.lib/license", "LicenseRef-LGPL-2.1-or-later-with-Faust-exception");
 		m->declare("maths.lib/name", "Faust Math Library");
 		m->declare("maths.lib/version", "2.9.0");
-		m->declare("name", "Violine");
+		m->declare("name", "Violin");
 		m->declare("noises.lib/name", "Faust Noise Generator Library");
 		m->declare("noises.lib/version", "1.6.0");
 		m->declare("oscillators.lib/name", "Faust Oscillator Library");
@@ -919,34 +919,34 @@ class FaustViolin : public dsp {
 			fRec3[l2] = 0.0f;
 		}
 		for (int l3 = 0; l3 < 2; l3 = faust_wrap_add(l3, 1)) {
-			fRec6[l3] = 0.0f;
+			fVec1[l3] = 0.0f;
 		}
 		for (int l4 = 0; l4 < 2; l4 = faust_wrap_add(l4, 1)) {
-			fRec7[l4] = 0.0f;
+			fRec6[l4] = 0.0f;
 		}
 		for (int l5 = 0; l5 < 2; l5 = faust_wrap_add(l5, 1)) {
-			iRec9[l5] = 0;
+			fRec7[l5] = 0.0f;
 		}
 		for (int l6 = 0; l6 < 2; l6 = faust_wrap_add(l6, 1)) {
-			fVec1[l6] = 0.0f;
+			iRec9[l6] = 0;
 		}
 		for (int l7 = 0; l7 < 2; l7 = faust_wrap_add(l7, 1)) {
-			fRec8[l7] = 0.0f;
+			fVec2[l7] = 0.0f;
 		}
 		for (int l8 = 0; l8 < 2; l8 = faust_wrap_add(l8, 1)) {
-			fRec10[l8] = 0.0f;
+			fRec8[l8] = 0.0f;
 		}
 		for (int l9 = 0; l9 < 2; l9 = faust_wrap_add(l9, 1)) {
-			fVec2[l9] = 0.0f;
+			fRec10[l9] = 0.0f;
 		}
 		for (int l10 = 0; l10 < 2; l10 = faust_wrap_add(l10, 1)) {
-			iRec11[l10] = 0;
+			fVec3[l10] = 0.0f;
 		}
 		for (int l11 = 0; l11 < 2; l11 = faust_wrap_add(l11, 1)) {
-			fRec12[l11] = 0.0f;
+			iRec11[l11] = 0;
 		}
 		for (int l12 = 0; l12 < 2; l12 = faust_wrap_add(l12, 1)) {
-			fVec3[l12] = 0.0f;
+			fRec12[l12] = 0.0f;
 		}
 		IOTA0 = 0;
 		for (int l13 = 0; l13 < 8192; l13 = faust_wrap_add(l13, 1)) {
@@ -1040,22 +1040,22 @@ class FaustViolin : public dsp {
 	}
 	
 	virtual void buildUserInterface(UI* ui_interface) {
-		ui_interface->openVerticalBox("Violine");
+		ui_interface->openVerticalBox("Violin");
 		ui_interface->declare(&fHslider5, "scale", "log");
 		ui_interface->declare(&fHslider5, "unit", "s");
 		ui_interface->addHorizontalSlider("Attack", &fHslider5, FAUSTFLOAT(0.08f), FAUSTFLOAT(0.005f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
-		ui_interface->declare(&fHslider1, "tooltip", "Andruck des Bogens: wenig = fluechtig, viel = kratzig");
+		ui_interface->declare(&fHslider1, "tooltip", "Bow pressure: little = airy, much = scratchy");
 		ui_interface->addHorizontalSlider("Bow Force", &fHslider1, FAUSTFLOAT(0.45f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
-		ui_interface->declare(&fHslider2, "tooltip", "Rauschen der Bogenhaare, waechst mit dem Andruck");
+		ui_interface->declare(&fHslider2, "tooltip", "Noise of the bow hair, grows with the bow force");
 		ui_interface->addHorizontalSlider("Bow Noise", &fHslider2, FAUSTFLOAT(0.2f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
-		ui_interface->declare(&fHslider9, "tooltip", "Abstand vom Steg. Klein = sul ponticello (hell), gross = sul tasto (weich). MPE-Y verschiebt ihn.");
+		ui_interface->declare(&fHslider9, "tooltip", "Distance from the bridge. Small = sul ponticello (bright), large = sul tasto (soft). MPE-Y shifts it.");
 		ui_interface->addHorizontalSlider("Bow Position", &fHslider9, FAUSTFLOAT(0.12f), FAUSTFLOAT(0.04f), FAUSTFLOAT(0.4f), FAUSTFLOAT(0.001f));
-		ui_interface->declare(&fHslider0, "tooltip", "Hoehenverlust an Steg und Fingern");
+		ui_interface->declare(&fHslider0, "tooltip", "Treble loss at the bridge and fingers");
 		ui_interface->addHorizontalSlider("Brightness", &fHslider0, FAUSTFLOAT(0.6f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
 		ui_interface->declare(&fHslider4, "scale", "log");
 		ui_interface->declare(&fHslider4, "unit", "s");
 		ui_interface->addHorizontalSlider("Release", &fHslider4, FAUSTFLOAT(0.15f), FAUSTFLOAT(0.01f), FAUSTFLOAT(3.0f), FAUSTFLOAT(0.001f));
-		ui_interface->declare(&fHslider6, "tooltip", "Tiefe des Vibratos. Setzt verzoegert ein, Tempo schwankt leicht.");
+		ui_interface->declare(&fHslider6, "tooltip", "Depth of the vibrato. Delayed onset, speed varies slightly.");
 		ui_interface->addHorizontalSlider("Vibrato", &fHslider6, FAUSTFLOAT(0.3f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
 		ui_interface->addHorizontalSlider("freq", &fHslider7, FAUSTFLOAT(2.2e+02f), FAUSTFLOAT(2e+01f), FAUSTFLOAT(1.2e+04f), FAUSTFLOAT(0.01f));
 		ui_interface->addButton("gate", &fButton0);
@@ -1084,31 +1084,31 @@ class FaustViolin : public dsp {
 			float fTemp0 = 0.6f * (1.0f - fRec2[0]);
 			float fTemp1 = 0.85f - fTemp0;
 			float fTemp2 = 0.15f + fTemp0;
-			fRec3[0] = fRec3[1] * fTemp2 + fRec4[1];
+			fRec3[0] = fRec3[1] * fTemp2 + fRec5[1];
+			float fTemp3 = fRec3[0] * fTemp1;
+			fVec1[0] = fTemp3;
 			fRec6[0] = fSlow1 + fConst8 * fRec6[1];
 			fRec7[0] = fSlow2 + fConst8 * fRec7[1];
 			iRec9[0] = faust_wrap_add(12345, faust_wrap_mul(1103515245, iRec9[1]));
-			float fTemp3 = static_cast<float>(iRec9[0]);
-			fVec1[0] = fTemp3;
-			fRec8[0] = fConst11 * (4.656613e-10f * (fTemp3 + fVec1[1]) - fConst10 * fRec8[1]);
+			float fTemp4 = static_cast<float>(iRec9[0]);
+			fVec2[0] = fTemp4;
+			fRec8[0] = fConst11 * (4.656613e-10f * (fTemp4 + fVec2[1]) - fConst10 * fRec8[1]);
 			fRec10[0] = fSlow3 + fConst8 * fRec10[1];
-			fVec2[0] = fSlow4;
+			fVec3[0] = fSlow4;
 			iRec11[0] = faust_wrap_mul(iSlow5, faust_wrap_add(1, iRec11[1]));
-			float fTemp4 = static_cast<float>(iRec11[0]);
-			fRec12[0] = fSlow4 + fRec12[1] * static_cast<float>(fVec2[1] >= fSlow4);
-			float fTemp5 = 1.002004f * std::max<float>(0.0f, -0.002f + std::max<float>(0.0f, std::min<float>(fSlow7 * fRec12[0], 1.0f) - fSlow6 * fTemp4) * fRec10[0]);
-			float fTemp6 = static_cast<float>(fTemp5 > 0.0005f);
-			float fTemp7 = fRec3[0] * fTemp1;
-			fVec3[0] = fTemp7;
-			float fTemp8 = 0.995f * (fRec5[1] + fTemp7) + fTemp6 * (0.03f + 0.22f * std::pow(fTemp5, 0.7f) + 0.04f * fRec8[0] * fRec7[0] * (0.4f + fRec6[0]));
-			float fTemp9 = fTemp6 * fTemp8 * std::min<float>(1.0f, std::pow(0.75f + std::fabs(fTemp8 * (5.0f - 4.0f * fRec6[0])), -4.0f));
-			float fTemp10 = fTemp9 - 0.995f * fRec5[1];
+			float fTemp5 = static_cast<float>(iRec11[0]);
+			fRec12[0] = fSlow4 + fRec12[1] * static_cast<float>(fVec3[1] >= fSlow4);
+			float fTemp6 = 1.002004f * std::max<float>(0.0f, -0.002f + std::max<float>(0.0f, std::min<float>(fSlow7 * fRec12[0], 1.0f) - fSlow6 * fTemp5) * fRec10[0]);
+			float fTemp7 = static_cast<float>(fTemp6 > 0.0005f);
+			float fTemp8 = 0.995f * (fTemp3 + fRec4[1]) + fTemp7 * (0.03f + 0.22f * std::pow(fTemp6, 0.7f) + 0.04f * fRec8[0] * fRec7[0] * (0.4f + fRec6[0]));
+			float fTemp9 = fTemp7 * fTemp8 * std::min<float>(1.0f, std::pow(0.75f + std::fabs(fTemp8 * (5.0f - 4.0f * fRec6[0])), -4.0f));
+			float fTemp10 = fTemp9 - 0.995f * fTemp3;
 			fVec4[IOTA0 & 8191] = fTemp10;
 			int iTemp11 = faust_wrap_sub(1, iVec0[1]);
 			fRec21[0] = fConst14 * fRec22[1] + fConst13 * fRec21[1];
 			fRec22[0] = static_cast<float>(iTemp11) - fConst14 * fRec21[1] + fConst13 * fRec22[1];
 			int iTemp12 = (fRec21[1] <= 0.0f) & (fRec21[0] > 0.0f);
-			fRec20[0] = fRec20[1] * static_cast<float>(faust_wrap_sub(1, iTemp12)) + 4.656613e-10f * fTemp3 * static_cast<float>(iTemp12);
+			fRec20[0] = fRec20[1] * static_cast<float>(faust_wrap_sub(1, iTemp12)) + 4.656613e-10f * fTemp4 * static_cast<float>(iTemp12);
 			fRec19[0] = -(fConst17 * (fConst16 * fRec19[1] - (fRec20[1] + fRec20[0])));
 			fRec18[0] = -(fConst17 * (fConst16 * fRec18[1] - (fRec19[1] + fRec19[0])));
 			fRec17[0] = -(fConst17 * (fConst16 * fRec17[1] - (fRec18[1] + fRec18[0])));
@@ -1117,12 +1117,12 @@ class FaustViolin : public dsp {
 			float fTemp13 = ((iTemp11) ? 0.0f : fRec14[1] + fConst18 * (5.5f + 0.6f * fRec15[0]));
 			fRec14[0] = fTemp13 - std::floor(fTemp13);
 			fRec24[0] = fSlow8 + fConst8 * fRec24[1];
-			fRec23[0] = fConst22 * fRec24[0] * std::max<float>(0.0f, std::min<float>(fConst21 * fRec12[0], 1.0f) - fConst20 * fTemp4) + fConst19 * fRec23[1];
+			fRec23[0] = fConst22 * fRec24[0] * std::max<float>(0.0f, std::min<float>(fConst21 * fRec12[0], 1.0f) - fConst20 * fTemp5) + fConst19 * fRec23[1];
 			float fTemp14 = -2.0f - fTemp2 / fTemp1 + fSlow9 / (1.0f + fRec23[0] * ftbl0FaustViolinSIG0[std::max<int>(0, std::min<int>(static_cast<int>(65536.0f * fRec14[0]), 65535))]);
 			fRec25[0] = fSlow10 + fConst8 * fRec25[1];
 			fRec26[0] = fSlow11 + fConst8 * fRec26[1];
 			float fTemp15 = std::max<float>(0.02f, std::min<float>(0.45f, fRec26[0] + 0.15f * (-0.5f + fRec25[0])));
-			float fTemp16 = std::max<float>(1.0f, fTemp15 * fTemp14);
+			float fTemp16 = std::max<float>(1.0f, (1.0f - fTemp15) * fTemp14);
 			float fTemp17 = -1.499995f + fTemp16;
 			int iTemp18 = static_cast<int>(fTemp17);
 			float fTemp19 = std::floor(fTemp17);
@@ -1133,9 +1133,9 @@ class FaustViolin : public dsp {
 			float fTemp24 = fTemp23 * fTemp22;
 			float fTemp25 = fTemp24 * fTemp21;
 			fRec4[0] = (-4.0f - fTemp19 + fTemp16) * (fTemp20 * (fTemp21 * (0.041666668f * fVec4[(faust_wrap_sub(IOTA0, std::min<int>(4096, std::max<int>(0, iTemp18)))) & 8191] * fTemp22 - 0.16666667f * fTemp23 * fVec4[(faust_wrap_sub(IOTA0, std::min<int>(4096, std::max<int>(0, faust_wrap_add(1, iTemp18))))) & 8191]) + 0.25f * fTemp24 * fVec4[(faust_wrap_sub(IOTA0, std::min<int>(4096, std::max<int>(0, faust_wrap_add(2, iTemp18))))) & 8191]) - 0.16666667f * fTemp25 * fVec4[(faust_wrap_sub(IOTA0, std::min<int>(4096, std::max<int>(0, faust_wrap_add(3, iTemp18))))) & 8191]) + 0.041666668f * fTemp25 * fTemp20 * fVec4[(faust_wrap_sub(IOTA0, std::min<int>(4096, std::max<int>(0, faust_wrap_add(4, iTemp18))))) & 8191];
-			float fTemp26 = fTemp9 - 0.995f * fTemp7;
+			float fTemp26 = fTemp9 - 0.995f * fRec4[1];
 			fVec6[IOTA0 & 8191] = fTemp26;
-			float fTemp27 = std::max<float>(1.0f, fTemp14 * (1.0f - fTemp15));
+			float fTemp27 = std::max<float>(1.0f, fTemp15 * fTemp14);
 			float fTemp28 = -1.499995f + fTemp27;
 			int iTemp29 = static_cast<int>(fTemp28);
 			float fTemp30 = std::floor(fTemp28);
@@ -1146,7 +1146,7 @@ class FaustViolin : public dsp {
 			float fTemp35 = fTemp34 * fTemp33;
 			float fTemp36 = fTemp35 * fTemp32;
 			fRec5[0] = (-4.0f - fTemp30 + fTemp27) * (fTemp31 * (fTemp32 * (0.041666668f * fVec6[(faust_wrap_sub(IOTA0, std::min<int>(4096, std::max<int>(0, iTemp29)))) & 8191] * fTemp33 - 0.16666667f * fTemp34 * fVec6[(faust_wrap_sub(IOTA0, std::min<int>(4096, std::max<int>(0, faust_wrap_add(1, iTemp29))))) & 8191]) + 0.25f * fTemp35 * fVec6[(faust_wrap_sub(IOTA0, std::min<int>(4096, std::max<int>(0, faust_wrap_add(2, iTemp29))))) & 8191]) - 0.16666667f * fTemp36 * fVec6[(faust_wrap_sub(IOTA0, std::min<int>(4096, std::max<int>(0, faust_wrap_add(3, iTemp29))))) & 8191]) + 0.041666668f * fTemp36 * fTemp31 * fVec6[(faust_wrap_sub(IOTA0, std::min<int>(4096, std::max<int>(0, faust_wrap_add(4, iTemp29))))) & 8191];
-			fRec1[0] = 0.995f * (fRec1[1] - (fTemp7 - fVec3[1]));
+			fRec1[0] = 0.995f * (fRec1[1] - (fTemp3 - fVec1[1]));
 			fRec0[0] = fRec1[0] - fConst6 * (fConst4 * fRec0[2] + fConst2 * fRec0[1]);
 			fRec27[0] = fRec1[0] - fConst29 * (fConst27 * fRec27[2] + fConst25 * fRec27[1]);
 			fRec28[0] = fRec1[0] - fConst36 * (fConst34 * fRec28[2] + fConst32 * fRec28[1]);
@@ -1156,16 +1156,16 @@ class FaustViolin : public dsp {
 			iVec0[1] = iVec0[0];
 			fRec2[1] = fRec2[0];
 			fRec3[1] = fRec3[0];
+			fVec1[1] = fVec1[0];
 			fRec6[1] = fRec6[0];
 			fRec7[1] = fRec7[0];
 			iRec9[1] = iRec9[0];
-			fVec1[1] = fVec1[0];
+			fVec2[1] = fVec2[0];
 			fRec8[1] = fRec8[0];
 			fRec10[1] = fRec10[0];
-			fVec2[1] = fVec2[0];
+			fVec3[1] = fVec3[0];
 			iRec11[1] = iRec11[0];
 			fRec12[1] = fRec12[0];
-			fVec3[1] = fVec3[0];
 			IOTA0 = faust_wrap_add(IOTA0, 1);
 			fRec21[1] = fRec21[0];
 			fRec22[1] = fRec22[0];

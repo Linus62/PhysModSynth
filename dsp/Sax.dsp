@@ -1,5 +1,5 @@
-declare name "Saxophon";
-declare description "Saxophon: konisches Rohr mit Rohrblatt (alle Teiltoene, kraeftiger Klang)";
+declare name "Saxophone";
+declare description "Saxophone: conical tube with reed (all harmonics, strong sound)";
 declare visual "sax";
 
 import("stdfaust.lib");
@@ -17,10 +17,10 @@ v = environment {
 
 
 // ---- Modell-Parameter -------------------------------------------------------
-reedStiffness = hslider("Reed Stiffness [tooltip:Steilheit der Blatt-Kennlinie]", 0.5, 0, 1, 0.001) : si.smoo;
-mouthpiece    = hslider("Mouthpiece [tooltip:Lage des Blatts auf dem Konus - praegt die Formanten]", 0.2, 0.05, 0.5, 0.001) : si.smoo;
-bellDamping   = hslider("Bell Damping [tooltip:Hoehenverlust am Schallbecher]", 0.3, 0, 1, 0.001) : si.smoo;
-growl         = hslider("Growl [tooltip:Rauschen und Rauheit im Atem]", 0.15, 0, 1, 0.001) : si.smoo;
+reedStiffness = hslider("Reed Stiffness [tooltip:Steepness of the reed curve]", 0.5, 0, 1, 0.001) : si.smoo;
+mouthpiece    = hslider("Mouthpiece [tooltip:Position of the reed on the cone - shapes the formants]", 0.2, 0.05, 0.5, 0.001) : si.smoo;
+bellDamping   = hslider("Bell Damping [tooltip:Treble loss at the bell]", 0.3, 0, 1, 0.001) : si.smoo;
+growl         = hslider("Growl [tooltip:Noise and roughness in the breath]", 0.15, 0, 1, 0.001) : si.smoo;
 attack        = hslider("Attack [unit:s][scale:log]", 0.03, 0.002, 1, 0.001);
 release       = hslider("Release [unit:s][scale:log]", 0.08, 0.005, 2, 0.001);
 

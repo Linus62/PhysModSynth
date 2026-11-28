@@ -38,12 +38,12 @@ namespace
                                 { 420, 20, 0.5f }, { 610, 20, 0.4f }, { 1050, 12, 0.3f } },
                               800, 6000, 25, 70, 0.25f };
 
-            case 2:  return { "Gitarre", 0.6f,
+            case 2:  return { "Guitar", 0.6f,
                               { { 98, 30, 1.0f }, { 196, 35, 0.9f }, { 225, 30, 0.6f }, { 385, 30, 0.6f },
                                 { 520, 28, 0.4f }, { 680, 25, 0.35f }, { 1150, 20, 0.25f } },
                               900, 7000, 35, 60, 0.2f };
 
-            default: return { "Violine", 0.25f,
+            default: return { "Violin", 0.25f,
                               { { 275, 14, 1.0f }, { 405, 16, 0.6f }, { 460, 18, 0.9f }, { 540, 18, 0.8f },
                                 { 700, 18, 0.4f }, { 1100, 14, 0.4f }, { 2500, 6, 0.7f }, { 3000, 6, 0.5f } },
                               1200, 9000, 25, 80, 0.3f };
@@ -224,11 +224,11 @@ void BodyConvolution::timerCallback()
         }
         else if (currentFile.existsAsFile())
         {
-            newStatus = "kein lesbares Audioformat: " + currentFile.getFileName();
+            newStatus = TRANS ("not a readable audio format: ") + currentFile.getFileName();
         }
         else
         {
-            newStatus = currentFile == juce::File() ? "keine WAV-Datei gewaehlt" : "Datei fehlt: " + currentFile.getFullPathName();
+            newStatus = currentFile == juce::File() ? TRANS ("no WAV file chosen") : TRANS ("file missing: ") + currentFile.getFullPathName();
         }
     }
     else
@@ -238,7 +238,7 @@ void BodyConvolution::timerCallback()
         normaliseLoudness (ir, rate);
         convolution.loadImpulseResponse (std::move (ir), rate, juce::dsp::Convolution::Stereo::yes,
                                          juce::dsp::Convolution::Trim::no, juce::dsp::Convolution::Normalise::no);
-        newStatus = juce::String (shapeFor (type).name) + " (synthetisch, " + juce::String (seconds, 2) + " s)";
+        newStatus = TRANS (juce::String (shapeFor (type).name)) + " (" + TRANS ("synthetic") + ", " + juce::String (seconds, 2) + " s)";
     }
 
     const juce::ScopedLock sl (lock);

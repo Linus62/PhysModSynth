@@ -25,7 +25,7 @@ private:
 
     PresetManager& presetManager;
 
-    juce::TextButton previousButton { "<" }, nextButton { ">" }, saveButton { "Save" }, deleteButton { "Delete" };
+    juce::TextButton previousButton { "<" }, nextButton { ">" }, saveButton { TRANS ("Save") }, deleteButton { TRANS ("Delete") };
     juce::ComboBox presetBox;
     std::unique_ptr<juce::AlertWindow> saveDialog;
 

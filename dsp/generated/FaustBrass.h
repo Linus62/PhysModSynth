@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------
-name: "Trompete"
+name: "Trumpet"
 Code generated with Faust 2.88.0 (https://faust.grame.fr)
 Compilation options: -a C:/Projekte/PhysModSynth/dsp/faust_arch.h -lang cpp -i -fpga-mem-th 4 -ct 1 -cn FaustBrass -es 1 -mcd 16 -mdd 1024 -mdy 33 -single -ftz 0
 ------------------------------------------------------------ */
@@ -701,7 +701,7 @@ class FaustBrass : public dsp {
 		m->declare("delays.lib/fdelayltv:author", "Julius O. Smith III");
 		m->declare("delays.lib/name", "Faust Delay Library");
 		m->declare("delays.lib/version", "1.2.0");
-		m->declare("description", "Blechblaeser (vereinfacht): Rohr mit allen Naturtoenen, harte Lippen-Kennlinie, heller Schallbecher");
+		m->declare("description", "Brass (simplified): tube with all natural harmonics, hard lip curve, bright bell");
 		m->declare("envelopes.lib/asr:author", "Yann Orlarey, Stéphane Letz");
 		m->declare("envelopes.lib/author", "GRAME");
 		m->declare("envelopes.lib/copyright", "GRAME");
@@ -737,7 +737,7 @@ class FaustBrass : public dsp {
 		m->declare("maths.lib/license", "LicenseRef-LGPL-2.1-or-later-with-Faust-exception");
 		m->declare("maths.lib/name", "Faust Math Library");
 		m->declare("maths.lib/version", "2.9.0");
-		m->declare("name", "Trompete");
+		m->declare("name", "Trumpet");
 		m->declare("noises.lib/name", "Faust Noise Generator Library");
 		m->declare("noises.lib/version", "1.6.0");
 		m->declare("oscillators.lib/name", "Faust Oscillator Library");
@@ -885,21 +885,21 @@ class FaustBrass : public dsp {
 	}
 	
 	virtual void buildUserInterface(UI* ui_interface) {
-		ui_interface->openVerticalBox("Trompete");
+		ui_interface->openVerticalBox("Trumpet");
 		ui_interface->declare(&fHslider9, "scale", "log");
 		ui_interface->declare(&fHslider9, "unit", "s");
 		ui_interface->addHorizontalSlider("Attack", &fHslider9, FAUSTFLOAT(0.025f), FAUSTFLOAT(0.002f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
 		ui_interface->addHorizontalSlider("Breath Noise", &fHslider5, FAUSTFLOAT(0.1f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
-		ui_interface->declare(&fHslider1, "tooltip", "Abstrahlung des Schallbechers: mehr = schmetternd");
+		ui_interface->declare(&fHslider1, "tooltip", "Radiation of the bell: more = blaring");
 		ui_interface->addHorizontalSlider("Brightness", &fHslider1, FAUSTFLOAT(0.5f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
-		ui_interface->declare(&fHslider4, "tooltip", "Lippenspannung: mehr = haerter und heller. MPE-Y verschiebt sie.");
+		ui_interface->declare(&fHslider4, "tooltip", "Lip tension: more = harder and brighter. MPE-Y shifts it.");
 		ui_interface->addHorizontalSlider("Lip Tension", &fHslider4, FAUSTFLOAT(0.5f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
-		ui_interface->declare(&fHslider0, "tooltip", "Daempfer im Schallbecher");
+		ui_interface->declare(&fHslider0, "tooltip", "Mute in the bell");
 		ui_interface->addHorizontalSlider("Mute", &fHslider0, FAUSTFLOAT(0.0f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
 		ui_interface->declare(&fHslider8, "scale", "log");
 		ui_interface->declare(&fHslider8, "unit", "s");
 		ui_interface->addHorizontalSlider("Release", &fHslider8, FAUSTFLOAT(0.08f), FAUSTFLOAT(0.005f), FAUSTFLOAT(2.0f), FAUSTFLOAT(0.001f));
-		ui_interface->declare(&fHslider6, "tooltip", "Tiefe des Atem-Vibratos (setzt verzoegert ein)");
+		ui_interface->declare(&fHslider6, "tooltip", "Depth of the breath vibrato (delayed onset)");
 		ui_interface->addHorizontalSlider("Vibrato", &fHslider6, FAUSTFLOAT(0.15f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
 		ui_interface->addHorizontalSlider("freq", &fHslider2, FAUSTFLOAT(2.2e+02f), FAUSTFLOAT(2e+01f), FAUSTFLOAT(1.2e+04f), FAUSTFLOAT(0.01f));
 		ui_interface->addHorizontalSlider("gain", &fHslider10, FAUSTFLOAT(0.8f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));

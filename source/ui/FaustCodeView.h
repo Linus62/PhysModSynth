@@ -72,11 +72,11 @@ private:
     juce::CodeEditorComponent editor { document, &tokeniser };
     juce::TextEditor output;                    // Ausgabe des Compilers
 
-    juce::TextButton modelButton, libraryButton { "voice.lib" }, copyButton { "Copy" };
-    juce::TextButton editLiveButton { "Im Live-Modell bearbeiten" };
-    juce::TextButton templateButton { "Vorlage..." }, revertButton { "Zurueck" }, saveButton { "Speichern" }, saveAsButton { "Speichern als..." };
+    juce::TextButton modelButton, libraryButton { "voice.lib" }, copyButton { TRANS ("Copy") };
+    juce::TextButton editLiveButton { TRANS ("Edit in live model") };
+    juce::TextButton templateButton { TRANS ("Template...") }, revertButton { TRANS ("Back") }, saveButton { TRANS ("Save") }, saveAsButton { TRANS ("Save as...") };
     juce::TextButton errorLineButton;
-    juce::TextButton diagramButton { "Diagramm" };
+    juce::TextButton diagramButton { TRANS ("Diagram") };
     juce::Label hint;
 
     FaustDiagramView diagram;

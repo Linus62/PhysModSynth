@@ -6,10 +6,14 @@
       - Stimmen werden nach dem Ausklingen wieder still
       - DAW-Zustand und Presets lassen sich speichern und wieder laden
 */
+#include "Language.h"
 #include "Parameters.h"
 #include "PluginProcessor.h"
 #include "ui/FaustCodeView.h"
 #include "ui/ResonatorPanel.h"
+
+#include <map>
+#include <set>
 
 #if JUCE_WINDOWS
  #define NOMINMAX
@@ -179,17 +183,167 @@ static int saveSnapshots (const juce::File& folder)
         pumpMessages (1500);
         save (*editor, "MidiLearn.png");
         processor.getMidiMappings().clear();
+
+        // Auf Deutsch: Hauptfenster (neu aufgebaut) und Code-Fenster
+        pms::lang::setForTests (pms::lang::Choice::german);
+        setParam (state, pms::ids::model, 5.0f);       // Violine
+        editor.reset (processor.createEditor());
+        editor->setVisible (true);
+        editor->addToDesktop (0);
+        save (*editor, "Deutsch.png");
+
+        // Wie beim Umschalten der Sprache: Oberflaeche neu aufbauen
+        if (auto* magicEditor = dynamic_cast<foleys::MagicPluginEditor*> (editor.get()))
+        {
+            magicEditor->getGUIBuilder().updateComponents();
+            magicEditor->resized();
+            save (*editor, "Umgeschaltet.png");
+        }
+        {
+            pms::FaustCodeView germanCode (processor);
+            germanCode.setSize (1480, 800);
+            save (germanCode, "FaustCodeDeutsch.png");
+        }
+        pms::lang::setForTests (pms::lang::Choice::english);
     }
 
     return 0;
+}
+
+/** Zweisprachige Oberflaeche: hat jeder Text im Code (TRANS ("...")) und jeder Modell-, Korpus- und
+    Tooltip-Text eine deutsche Uebersetzung - und gibt es in de.txt keine veralteten Eintraege? */
+static void checkTranslations()
+{
+    std::printf ("Sprache / Uebersetzung\n");
+
+    // Schluessel aus de.txt - gleiche Regeln wie juce::LocalisedStrings
+    auto unescape = [] (const juce::String& s)
+    {
+        return s.replace ("\\\"", "\"").replace ("\\'", "'").replace ("\\t", "\t").replace ("\\r", "\r").replace ("\\n", "\n");
+    };
+
+    auto findCloseQuote = [] (const juce::String& text, int start)
+    {
+        for (int i = start; i < text.length(); ++i)
+            if (text[i] == '"' && (i == 0 || text[i - 1] != '\\'))
+                return i;
+        return text.length();
+    };
+
+    std::map<juce::String, juce::String> german;
+    std::set<juce::String> external;        // Texte aus JUCE (Options-Dialog), ab "// @extern"
+    bool inExternalSection = false;
+    int duplicates = 0;
+
+    for (const auto& rawLine : juce::StringArray::fromLines (pms::lang::getGermanTranslationFile()))
+    {
+        const auto line = rawLine.trim();
+
+        if (line.startsWith ("//") && line.contains ("@extern"))
+            inExternalSection = true;
+
+        if (! line.startsWithChar ('"'))
+            continue;
+
+        if (inExternalSection)
+            external.insert (unescape (line.substring (1, findCloseQuote (line, 1))));
+
+        const auto close = findCloseQuote (line, 1);
+        const auto open = findCloseQuote (line, close + 1);
+        const auto key = unescape (line.substring (1, close));
+        duplicates += german.count (key) > 0 ? 1 : 0;
+        german[key] = unescape (line.substring (open + 1, findCloseQuote (line, open + 1)));
+    }
+
+    check (german.size() > 100 && duplicates == 0,
+           "de.txt: " + juce::String ((int) german.size()) + " Eintraege, " + juce::String (duplicates) + " doppelt");
+
+    // Benutzte Texte: TRANS ("...") im Quellcode (C++-Escapes aufloesen) ...
+    std::set<juce::String> used;
+    const juce::File sourceDir (PMS_SOURCE_DIR "/source");
+
+    for (const auto& file : sourceDir.findChildFiles (juce::File::findFiles, true, "*.cpp;*.h"))
+    {
+        const auto text = file.loadFileAsString();
+
+        for (int pos = text.indexOf ("TRANS (\""); pos >= 0; pos = text.indexOf (pos + 1, "TRANS (\""))
+        {
+            juce::String literal;
+
+            for (int i = pos + 8; i < text.length() && text[i] != '"'; ++i)
+            {
+                if (text[i] == '\\' && i + 1 < text.length())
+                {
+                    const auto c = text[++i];
+                    literal << (c == 'n' ? juce::String ("\n") : c == 't' ? juce::String ("\t") : juce::String::charToString (c));
+                }
+                else
+                {
+                    literal << juce::String::charToString (text[i]);
+                }
+            }
+
+            used.insert (literal);
+        }
+    }
+
+    // ... und Texte aus den Modellen, die zur Laufzeit uebersetzt werden
+    for (const auto& type : pms::getResonatorTypes())
+    {
+        used.insert (juce::String::fromUTF8 (type.name.c_str()));
+        used.insert (juce::String::fromUTF8 (type.description.c_str()));
+
+        for (const auto& p : type.params)
+            if (! p.tooltip.empty())
+                used.insert (juce::String::fromUTF8 (p.tooltip.c_str()));
+    }
+
+    for (const auto& name : pms::BodyConvolution::getTypeNames())
+        used.insert (name);
+
+    used.insert (pms::LiveEngine::modelName);
+
+    juce::StringArray missing, unused;
+
+    for (const auto& text : used)
+        if (german.count (text) == 0)
+            missing.add (text);
+
+    for (const auto& [key, value] : german)
+        if (used.count (key) == 0 && external.count (key) == 0)
+            unused.add (key);
+
+    check (missing.isEmpty(), "alle " + juce::String ((int) used.size()) + " Texte haben eine deutsche Uebersetzung"
+                                  + (missing.isEmpty() ? juce::String() : "; fehlt:\n      \"" + missing.joinIntoString ("\"\n      \"") + "\""));
+    check (unused.isEmpty(), "keine veralteten Eintraege in de.txt"
+                                 + (unused.isEmpty() ? juce::String() : ":\n      \"" + unused.joinIntoString ("\"\n      \"") + "\""));
+
+    // Umschalten wirkt; ein auf Deutsch geladenes Plugin hat deutsche Auswahl-Namen
+    pms::lang::setForTests (pms::lang::Choice::german);
+    const auto back = TRANS ("Back");
+    {
+        std::unique_ptr<juce::AudioProcessor> germanPlugin (createPluginFilter());
+        auto& germanState = dynamic_cast<PhysModSynthProcessor&> (*germanPlugin).getParameters();
+        const auto* model = dynamic_cast<juce::AudioParameterChoice*> (germanState.getParameter (pms::ids::model));
+        const auto* body = dynamic_cast<juce::AudioParameterChoice*> (germanState.getParameter (pms::ids::bodyType));
+        check (model != nullptr && body != nullptr && model->choices.contains ("Violine") && body->choices.contains ("Gitarre"),
+               "Plugin auf Deutsch: Auswahl " + (model != nullptr ? model->choices.joinIntoString (", ") : juce::String()));
+    }
+    pms::lang::setForTests (pms::lang::Choice::english);
+    check (back == juce::String::fromUTF8 ("Zur\xc3\xbc" "ck") && TRANS ("Back") == "Back", "Umschalten: \"Back\" = \"" + back + "\" auf Deutsch");
 }
 
 int main (int argc, char* argv[])
 {
     juce::ScopedJuceInitialiser_GUI juceInit;
 
+    // Tests und Snapshots auf Englisch, unabhaengig von der Einstellung des Benutzers
+    pms::lang::setForTests (pms::lang::Choice::english);
+
     if (argc == 3 && juce::String (argv[1]) == "--snapshots")
         return saveSnapshots (juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (argv[2])));
+
+    checkTranslations();
 
     {
         std::unique_ptr<juce::AudioProcessor> plugin (createPluginFilter());
@@ -776,7 +930,7 @@ int main (int argc, char* argv[])
             pms::LiveEngine::setUserInstrumentFolder (folder);
 
             const auto horn = folder.getChildFile ("Mein Horn.dsp");
-            horn.replaceWithText (PhysModSynthProcessor::getModelSource ("Brass").replace ("\"Trompete\"", "\"Mein Horn\""));
+            horn.replaceWithText (PhysModSynthProcessor::getModelSource ("Brass").replace ("\"Trumpet\"", "\"Mein Horn\""));
             folder.getChildFile ("Zweite Floete.dsp").replaceWithText (PhysModSynthProcessor::getModelSource ("Flute"));
             folder.getChildFile ("keine.txt").replaceWithText ("x");
 

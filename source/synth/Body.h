@@ -24,7 +24,16 @@ class BodyConvolution final : private juce::Timer
 {
 public:
     /** Eintraege des Auswahl-Parameters "Body". Neue Typen nur HINTEN anfuegen. */
-    static juce::StringArray getTypeNames()     { return { "Violine", "Cello", "Gitarre", "WAV-Datei" }; }
+    static juce::StringArray getTypeNames (bool translated = false)
+    {
+        juce::StringArray names { "Violin", "Cello", "Guitar", "WAV file" };
+
+        if (translated)
+            for (auto& name : names)
+                name = TRANS (name);
+
+        return names;
+    }
     static constexpr int fileType = 3;
 
     explicit BodyConvolution (juce::AudioProcessorValueTreeState& state);

@@ -43,6 +43,8 @@ ctest --preset default
 
 ## Regeln
 
+- **Zweisprachige Oberfläche:** Sichtbare Texte im Code auf **Englisch** in `TRANS ("…")` (immer ein einzelnes String-Literal, Zahlen/Pfade per `%1` + `.replace` oder angehängt), deutsche Übersetzung in `resources/lang/de.txt` (mit echten Umlauten). Modellnamen, Beschreibungen und Tooltips in den `.dsp`-Dateien ebenfalls englisch, Deutsch in `de.txt`. Der PluginTest meldet fehlende und veraltete Einträge. Parameternamen (Host) bleiben englisch; Auswahl-Texte (Modelle, Korpus, MIDI-Modus) werden beim Laden des Plugins übersetzt. Sprachwahl: `source/Language.*`, Knopf `ui/LanguageBox`, Einstellung in `%APPDATA%\PhysModSynth\Settings.xml`. Code-Kommentare bleiben deutsch.
+
 - Neuen Resonator: `dsp/_Template.dsp.txt` nach `dsp/<Name>.dsp` kopieren, Namen in `CMakeLists.txt` bei `pms_add_resonators(...)` **hinten** anhängen (beim Plugin **und** beim `ResonatorTest`). Reihenfolge nie ändern (Position = Wert des Host-Parameters).
 - Kein `si.smoo` auf Werten, die beim Anschlag sofort stimmen müssen (Ausklingzeit, Rückkopplung): der Glätter startet bei 0.
 - Ein Modell muss bei `gate = 0` und `pressure = 0` von selbst ausklingen.
@@ -73,4 +75,4 @@ ctest --preset default
 
 ## Lizenz-Hinweise
 
-JUCE 9: AGPLv3 oder kommerzielle Lizenz (vor einer Weitergabe prüfen). foleys_gui_magic: BSD-3. Vor einer Veröffentlichung in `CMakeLists.txt` anpassen: `COMPANY_NAME`, `BUNDLE_ID`, `PLUGIN_MANUFACTURER_CODE`, `PLUGIN_CODE`.
+Das Projekt steht unter **AGPLv3** (`LICENSE`, wegen JUCE 9: AGPLv3 oder kommerzielle Lizenz). Repo öffentlich geplant: keine privaten Daten (E-Mail, Pfade mit Benutzernamen) einchecken; Commits mit der GitHub-noreply-Adresse. foleys_gui_magic: BSD-3. Vor einer Veröffentlichung in `CMakeLists.txt` anpassen: `COMPANY_NAME`, `BUNDLE_ID`, `PLUGIN_MANUFACTURER_CODE`, `PLUGIN_CODE`.

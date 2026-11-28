@@ -61,7 +61,7 @@ private:
     static constexpr int instrumentRowHeight = 28;
 
     juce::ComboBox instrumentBox;
-    juce::TextButton addButton { "Hinzufuegen..." }, folderButton { "Ordner" };
+    juce::TextButton addButton { TRANS ("Add...") }, folderButton { TRANS ("Folder") };
     juce::Array<juce::File> instrumentFiles;
     std::unique_ptr<juce::FileChooser> chooser;
     int timerTicks = 0;
@@ -69,7 +69,15 @@ private:
     juce::AudioProcessorValueTreeState& state;
     LiveEngine& live;
     int currentModel = 0;
-    foleys::LookAndFeel knobLookAndFeel;        // wie die Effekt-Knoepfe ("FoleysFinest"); vor `knobs`, lebt laenger
+    /** Wie "FoleysFinest" der Effekt-Knoepfe, aber Bogen und Zeiger immer in der Fuellfarbe -
+        foleys laesst bei kleinen Knoepfen den Bogen weg und malt den Zeiger grau. */
+    struct KnobLookAndFeel final : public foleys::LookAndFeel
+    {
+        void drawRotarySlider (juce::Graphics&, int x, int y, int width, int height, float sliderPos,
+                               float rotaryStartAngle, float rotaryEndAngle, juce::Slider&) override;
+    };
+
+    KnobLookAndFeel knobLookAndFeel;            // vor `knobs`: lebt laenger als die Knoepfe
     juce::OwnedArray<Knob> knobs;
     juce::String description;
     juce::ParameterAttachment modelAttachment;

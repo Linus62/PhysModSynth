@@ -48,7 +48,7 @@ namespace
                     loaded = LoadLibraryExW (dll.getFullPathName().toWideCharPointer(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH) != nullptr;
 
             if (! loaded)
-                reason = "faust.dll wurde nicht gefunden (gesucht neben dem Plugin und in " + installRoot.getChildFile ("lib").getFullPathName() + ").";
+                reason = TRANS ("faust.dll was not found (searched next to the plugin and in %1).").replace ("%1", installRoot.getChildFile ("lib").getFullPathName());
            #else
             loaded = true;
            #endif
@@ -56,10 +56,10 @@ namespace
             if (loaded && libraryFolder.isEmpty())
             {
                 loaded = false;
-                reason = "Die Faust-Bibliotheken (stdfaust.lib) wurden nicht gefunden.";
+                reason = TRANS ("The Faust libraries (stdfaust.lib) were not found.");
             }
            #else
-            reason = "Dieses Plugin wurde ohne Faust-Live-Unterstuetzung gebaut (CMake-Option PMS_FAUST_LIVE, braucht eine Faust-Installation).";
+            reason = TRANS ("This plugin was built without Faust live support (CMake option PMS_FAUST_LIVE, needs a Faust installation).");
            #endif
         }
     };
@@ -280,7 +280,7 @@ std::shared_ptr<const LiveProgram> LiveProgram::compile (const juce::String& cod
         error = juce::String::fromUTF8 (message).trim();
 
         if (error.isEmpty())
-            error = "Der Faust-Compiler hat den Code ohne Meldung abgelehnt.";
+            error = TRANS ("The Faust compiler rejected the code without a message.");
 
         return nullptr;
     }
@@ -294,7 +294,7 @@ std::shared_ptr<const LiveProgram> LiveProgram::compile (const juce::String& cod
 
     if (probe == nullptr)
     {
-        error = "Aus dem uebersetzten Code liess sich keine Instanz erzeugen.";
+        error = TRANS ("Could not create an instance from the compiled code.");
         return nullptr;
     }
 
@@ -310,9 +310,8 @@ std::shared_ptr<const LiveProgram> LiveProgram::compile (const juce::String& cod
 
     if (numInputs != 0 || program->numOutputs < 1)
     {
-        error = "Ein Resonator darf keine Eingaenge haben und braucht mindestens einen Ausgang "
-                "(gefunden: " + juce::String (numInputs) + " Eingaenge, " + juce::String (program->numOutputs) + " Ausgaenge).\n"
-                "Die letzte Zeile muss also etwa so aussehen:  process = ... ;   ohne offene Eingaenge.";
+        error = TRANS ("A resonator must not have inputs and needs at least one output (found: %1 inputs, %2 outputs).\nSo the last line should look like:  process = ... ;   without open inputs.")
+                    .replace ("%1", juce::String (numInputs)).replace ("%2", juce::String (program->numOutputs));
         return nullptr;
     }
 
@@ -433,7 +432,7 @@ bool LiveEngine::loadFile (const juce::File& file)
 {
     if (! file.existsAsFile())
     {
-        setMessages ("Datei nicht gefunden: " + file.getFullPathName(), false);
+        setMessages (TRANS ("File not found: ") + file.getFullPathName(), false);
         sendChangeMessage();
         return false;
     }
@@ -497,7 +496,7 @@ juce::File LiveEngine::createDiagrams (const juce::String& code, const juce::Fil
     error = juce::String::fromUTF8 (message).trim();
 
     if (error.isEmpty())
-        error = "Der Faust-Compiler hat kein Blockdiagramm erzeugt.";
+        error = TRANS ("The Faust compiler did not create a block diagram.");
 
     return {};
    #else
@@ -554,7 +553,7 @@ bool LiveEngine::compile (const juce::String& code)
     if (program == nullptr)
     {
         // Das klingende Modell bleibt unangetastet
-        setMessages (error + (getRunningCode().isNotEmpty() ? "\n\nEs klingt weiterhin die letzte Version, die sich uebersetzen liess."
+        setMessages (error + (getRunningCode().isNotEmpty() ? "\n\n" + TRANS ("The last version that compiled keeps sounding.")
                                                             : ""),
                      false);
         sendChangeMessage();
@@ -592,7 +591,7 @@ bool LiveEngine::compile (const juce::String& code)
 
         if (voice == nullptr)
         {
-            setMessages ("Fuer den uebersetzten Code liessen sich keine Stimmen erzeugen.", false);
+            setMessages (TRANS ("Could not create voices for the compiled code."), false);
             sendChangeMessage();
             return false;
         }
@@ -621,11 +620,14 @@ bool LiveEngine::compile (const juce::String& code)
             history.remove (0);
     }
 
-    setMessages ("OK - uebersetzt in " + juce::String (juce::roundToInt (milliseconds)) + " ms.   "
-                     + juce::String (program->params.size()) + " Regler, "
-                     + juce::String (program->numOutputs) + (program->numOutputs == 1 ? " Ausgang (mono)" : " Ausgaenge")
-                     + (program->numOutputs > 2 ? " - verwendet werden nur die ersten zwei" : "")
-                     + ".   Version " + juce::String (history.size()) + ".",
+    const auto outputs = program->numOutputs == 1 ? TRANS ("1 output (mono)")
+                                                   : TRANS ("%1 outputs").replace ("%1", juce::String (program->numOutputs))
+                                                         + (program->numOutputs > 2 ? TRANS (" - only the first two are used") : juce::String());
+
+    setMessages (TRANS ("OK - compiled in %1 ms.").replace ("%1", juce::String (juce::roundToInt (milliseconds)))
+                     + "   " + TRANS ("%1 controls").replace ("%1", juce::String (program->params.size()))
+                     + ", " + outputs
+                     + ".   " + TRANS ("Version %1.").replace ("%1", juce::String (history.size())),
                  true);
     sendChangeMessage();
     return true;

@@ -1,5 +1,5 @@
-declare name "Saite";
-declare description "Gezupfte / gestrichene Saite (Wellenleiter nach Karplus-Strong)";
+declare name "String";
+declare description "Plucked / bowed string (Karplus-Strong waveguide)";
 declare visual "string";
 
 import("stdfaust.lib");
@@ -19,10 +19,10 @@ v = environment {
 // ---- Modell-Parameter (werden automatisch zu Plugin-Parametern) -------------
 // Hinweis: Decay bewusst OHNE si.smoo - ein Glaetter startet bei 0 und wuerde
 // die Saite waehrend des Anzupfens kurz komplett bedaempfen.
-decay      = hslider("Decay [unit:s][scale:log][tooltip:Ausklingzeit T60]", 4, 0.1, 20, 0.01);
-brightness = hslider("Brightness [tooltip:Hoehendaempfung in der Saite]", 0.7, 0, 1, 0.001) : si.smoo;
-pluckPos   = hslider("Pluck Position [tooltip:Anregungsposition, 0.5 = Saitenmitte]", 0.2, 0.02, 0.5, 0.001) : si.smoo;
-bow        = hslider("Bow [tooltip:Daueranregung ueber Druck (MPE-Z / Aftertouch)]", 0.0, 0, 1, 0.001) : si.smoo;
+decay      = hslider("Decay [unit:s][scale:log][tooltip:Decay time T60]", 4, 0.1, 20, 0.01);
+brightness = hslider("Brightness [tooltip:Treble damping in the string]", 0.7, 0, 1, 0.001) : si.smoo;
+pluckPos   = hslider("Pluck Position [tooltip:Excitation position, 0.5 = middle of the string]", 0.2, 0.02, 0.5, 0.001) : si.smoo;
+bow        = hslider("Bow [tooltip:Sustained excitation via pressure (MPE-Z / aftertouch)]", 0.0, 0, 1, 0.001) : si.smoo;
 release    = hslider("Release [unit:s][scale:log]", 0.25, 0.02, 5, 0.001);
 
 // ---- Anregung ---------------------------------------------------------------

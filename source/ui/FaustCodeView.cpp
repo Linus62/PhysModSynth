@@ -91,15 +91,15 @@ FaustCodeView::FaustCodeView (PhysModSynthProcessor& p)
         addChildComponent (b);
     }
 
-    modelButton.setTooltip ("Faust-Code des gewaehlten Resonators");
-    libraryButton.setTooltip ("Die Stimmen-Schnittstelle als Bibliothek (freq, gain, gate, pressure, timbre)");
-    copyButton.setTooltip ("Ganzen Text in die Zwischenablage kopieren, z.B. fuer die Faust-IDE (faustide.grame.fr)");
-    editLiveButton.setTooltip ("Kopiert diesen Code ins Live-Modell und waehlt es aus. Das feste Modell bleibt unveraendert.");
-    templateButton.setTooltip ("Den Code eines festen Modells als Ausgangspunkt in den Editor laden");
-    revertButton.setTooltip ("Die vorherige Version, die sich uebersetzen liess, wiederherstellen");
-    saveButton.setTooltip ("In die Datei speichern, aus der der Code stammt (Strg+S)");
-    saveAsButton.setTooltip ("Unter neuem Namen speichern - im Ordner fuer eigene Instrumente erscheint er in der Auswahl");
-    errorLineButton.setTooltip ("Zur Zeile springen, die der Compiler bemaengelt");
+    modelButton.setTooltip (TRANS ("Faust code of the selected resonator"));
+    libraryButton.setTooltip (TRANS ("The voice interface as a library (freq, gain, gate, pressure, timbre)"));
+    copyButton.setTooltip (TRANS ("Copy the whole text to the clipboard, e.g. for the Faust IDE (faustide.grame.fr)"));
+    editLiveButton.setTooltip (TRANS ("Copies this code into the live model and selects it. The built-in model stays unchanged."));
+    templateButton.setTooltip (TRANS ("Load the code of a built-in model into the editor as a starting point"));
+    revertButton.setTooltip (TRANS ("Restore the previous version that compiled"));
+    saveButton.setTooltip (TRANS ("Save to the file the code came from (Ctrl+S)"));
+    saveAsButton.setTooltip (TRANS ("Save under a new name - in the folder for your own instruments it appears in the selection"));
+    errorLineButton.setTooltip (TRANS ("Jump to the line the compiler complains about"));
     errorLineButton.setColour (juce::TextButton::textColourOffId, bad);
 
     modelButton.onClick = [this] { showModel (modelIndex); };
@@ -112,7 +112,7 @@ FaustCodeView::FaustCodeView (PhysModSynthProcessor& p)
     saveAsButton.onClick = [this] { saveAs(); };
     errorLineButton.onClick = [this] { jumpToErrorLine(); };
 
-    diagramButton.setTooltip ("Blockdiagramm des Codes daneben anzeigen (wie \"faust -svg\" bzw. die Faust-IDE)");
+    diagramButton.setTooltip (TRANS ("Show the block diagram of the code next to it (like \"faust -svg\" or the Faust IDE)"));
     diagramButton.setClickingTogglesState (true);
     diagramButton.onClick = [this] { setDiagramShown (diagramButton.getToggleState()); };
     diagramButton.setVisible (true);
@@ -172,9 +172,9 @@ void FaustCodeView::updateDiagram()
         return;
 
     if (shown == Shown::library)
-        diagram.showMessage ("voice.lib ist eine Bibliothek ohne \"process\" - davon gibt es kein Diagramm.");
+        diagram.showMessage (TRANS ("voice.lib is a library without \"process\" - there is no diagram for it."));
     else if (! LiveEngine::isAvailable())
-        diagram.showMessage ("Das Diagramm braucht libfaust (wie das Live-Modell):\n" + LiveEngine::getUnavailableReason());
+        diagram.showMessage (TRANS ("The diagram needs libfaust (like the live model):") + "\n" + LiveEngine::getUnavailableReason());
     else if (isLive())
         diagram.setCode (live.getRunningCode().isNotEmpty() ? live.getRunningCode() : live.getDraft());   // nur Code, der sich uebersetzen liess
     else
@@ -269,14 +269,14 @@ void FaustCodeView::updateLiveStatus()
     output.setVisible (editing);
 
     revertButton.setEnabled (live.canRevert());
-    revertButton.setButtonText (live.canRevert() ? "Zurueck (" + juce::String (live.getNumVersions() - 1) + ")" : "Zurueck");
+    revertButton.setButtonText (live.canRevert() ? TRANS ("Back") + " (" + juce::String (live.getNumVersions() - 1) + ")" : TRANS ("Back"));
 
     errorLine = 0;
 
     if (! editing)
     {
-        hint.setText (shown == Shown::library ? "nur Anzeige"
-                                              : "festes Modell - nur Anzeige",
+        hint.setText (shown == Shown::library ? TRANS ("read only")
+                                              : TRANS ("built-in model - read only"),
                       juce::dontSendNotification);
         hint.setColour (juce::Label::textColourId, dimText);
         errorLineButton.setVisible (false);
@@ -285,7 +285,7 @@ void FaustCodeView::updateLiveStatus()
 
     if (! LiveEngine::isAvailable())
     {
-        hint.setText ("Live-Modell nicht verfuegbar", juce::dontSendNotification);
+        hint.setText (TRANS ("Live model not available"), juce::dontSendNotification);
         hint.setColour (juce::Label::textColourId, bad);
         output.setColour (juce::TextEditor::textColourId, bad);
         output.setText (LiveEngine::getUnavailableReason(), false);
@@ -296,9 +296,9 @@ void FaustCodeView::updateLiveStatus()
     const bool ok = live.lastCompileSucceeded();
     const bool waiting = isTimerRunning();
 
-    hint.setText (waiting ? "wird gleich uebersetzt ..."
-                          : (ok ? "laeuft - dieser Code klingt"
-                                : "Fehler - es klingt die letzte funktionierende Version"),
+    hint.setText (waiting ? TRANS ("compiling shortly ...")
+                          : (ok ? TRANS ("running - this code is sounding")
+                                : TRANS ("Error - the last working version is sounding")),
                   juce::dontSendNotification);
     hint.setColour (juce::Label::textColourId, waiting ? dimText : (ok ? good : bad));
 
@@ -309,7 +309,7 @@ void FaustCodeView::updateLiveStatus()
         errorLine = findErrorLine (live.getMessages());
 
     errorLineButton.setVisible (errorLine > 0);
-    errorLineButton.setButtonText ("Zeile " + juce::String (errorLine));
+    errorLineButton.setButtonText (TRANS ("Line") + " " + juce::String (errorLine));
 }
 
 //==============================================================================
@@ -378,7 +378,7 @@ void FaustCodeView::showTemplateMenu()
     const auto& types = getResonatorTypes();
 
     for (size_t i = 0; i < types.size(); ++i)
-        menu.addItem ((int) i + 1, juce::String (types[i].name) + "  (" + juce::String (types[i].id) + ".dsp)");
+        menu.addItem ((int) i + 1, TRANS (juce::String (types[i].name)) + "  (" + juce::String (types[i].id) + ".dsp)");
 
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (templateButton),
                         [safeThis = juce::Component::SafePointer<FaustCodeView> (this)] (int result)
@@ -431,7 +431,7 @@ void FaustCodeView::save()
 
     const bool written = live.saveToCurrentFile();
     output.setColour (juce::TextEditor::textColourId, written ? good : bad);
-    output.setText ((written ? "Gespeichert: " : "Konnte nicht speichern: ") + live.getCurrentFile().getFullPathName(), false);
+    output.setText ((written ? TRANS ("Saved: ") : TRANS ("Could not save: ")) + live.getCurrentFile().getFullPathName(), false);
 }
 
 void FaustCodeView::saveAs()
@@ -441,9 +441,9 @@ void FaustCodeView::saveAs()
     folder.createDirectory();
 
     const auto current = live.getCurrentFile();
-    const auto suggestion = current != juce::File() ? current : folder.getChildFile ("Mein Instrument.dsp");
+    const auto suggestion = current != juce::File() ? current : folder.getChildFile (TRANS ("My instrument") + ".dsp");
 
-    fileChooser = std::make_unique<juce::FileChooser> ("Faust-Instrument speichern", suggestion, "*.dsp");
+    fileChooser = std::make_unique<juce::FileChooser> (TRANS ("Save Faust instrument"), suggestion, "*.dsp");
 
     fileChooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
                               [safeThis = juce::Component::SafePointer<FaustCodeView> (this)] (const juce::FileChooser& chooser)
@@ -461,13 +461,12 @@ void FaustCodeView::saveAs()
                                       safeThis->live.setCurrentFile (target);
 
                                   safeThis->output.setColour (juce::TextEditor::textColourId, written ? good : bad);
-                                  safeThis->output.setText (! written ? "Die Datei konnte nicht geschrieben werden: " + target.getFullPathName()
-                                                                      : "Gespeichert: " + target.getFullPathName() + "\n\n"
-                                                                        + (inUserFolder ? juce::String ("Das Instrument steht jetzt in der Auswahl der eigenen Instrumente (Resonator \"Live (Faust)\").\n")
-                                                                                        : juce::String ("Hinweis: Nur Dateien im Ordner fuer eigene Instrumente erscheinen in der Auswahl:\n"
-                                                                                                        + LiveEngine::getUserInstrumentFolder().getFullPathName() + "\n"))
-                                                                        + "Ein festes, automatisierbares Modell wird daraus, wenn die Datei in dsp/ des Projekts liegt\n"
-                                                                          "und ihr Name in CMakeLists.txt bei pms_add_resonators(...) HINTEN steht (zweimal); dann neu bauen.",
+                                  safeThis->output.setText (! written ? TRANS ("The file could not be written: ") + target.getFullPathName()
+                                                                      : TRANS ("Saved: ") + target.getFullPathName() + "\n\n"
+                                                                        + (inUserFolder ? TRANS ("The instrument is now in the selection of your own instruments (resonator \"Live (Faust)\").") + "\n"
+                                                                                        : TRANS ("Note: only files in the folder for your own instruments appear in the selection:") + "\n"
+                                                                                              + LiveEngine::getUserInstrumentFolder().getFullPathName() + "\n")
+                                                                        + TRANS ("It becomes a built-in, automatable model when the file is in dsp/ of the project\nand its name is appended at the END of pms_add_resonators(...) in CMakeLists.txt (twice); then rebuild."),
                                                             false);
                               });
 }
@@ -515,7 +514,7 @@ void FaustCodeView::resized()
         }
     }
 
-    copyButton.setBounds (bar.removeFromRight (64));
+    copyButton.setBounds (bar.removeFromRight (76));
     bar.removeFromRight (4);
     diagramButton.setBounds (bar.removeFromRight (84));
     bar.removeFromRight (8);
@@ -583,7 +582,7 @@ FaustCodeButtonItem::FaustCodeButtonItem (foleys::MagicGUIBuilder& builder, cons
 
     processor = dynamic_cast<PhysModSynthProcessor*> (builder.getMagicState().getProcessor());
 
-    button.setTooltip ("Faust-Quelltext des gewaehlten Resonators anzeigen; das Live-Modell laesst sich dort bearbeiten");
+    button.setTooltip (TRANS ("Show the Faust source of the selected resonator; the live model can be edited there"));
     button.setClickingTogglesState (false);
     button.onClick = [this] { toggleWindow(); };
     addAndMakeVisible (button);

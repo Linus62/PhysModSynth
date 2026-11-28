@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------
-name: "Saite"
+name: "String"
 Code generated with Faust 2.88.0 (https://faust.grame.fr)
 Compilation options: -a C:/Projekte/PhysModSynth/dsp/faust_arch.h -lang cpp -i -fpga-mem-th 4 -ct 1 -cn FaustString -es 1 -mcd 16 -mdd 1024 -mdy 33 -single -ftz 0
 ------------------------------------------------------------ */
@@ -648,7 +648,7 @@ class FaustString : public dsp {
 		m->declare("delays.lib/fdelayltv:author", "Julius O. Smith III");
 		m->declare("delays.lib/name", "Faust Delay Library");
 		m->declare("delays.lib/version", "1.2.0");
-		m->declare("description", "Gezupfte / gestrichene Saite (Wellenleiter nach Karplus-Strong)");
+		m->declare("description", "Plucked / bowed string (Karplus-Strong waveguide)");
 		m->declare("envelopes.lib/ar:author", "Yann Orlarey, Stéphane Letz");
 		m->declare("envelopes.lib/author", "GRAME");
 		m->declare("envelopes.lib/copyright", "GRAME");
@@ -684,7 +684,7 @@ class FaustString : public dsp {
 		m->declare("maths.lib/license", "LicenseRef-LGPL-2.1-or-later-with-Faust-exception");
 		m->declare("maths.lib/name", "Faust Math Library");
 		m->declare("maths.lib/version", "2.9.0");
-		m->declare("name", "Saite");
+		m->declare("name", "String");
 		m->declare("noises.lib/name", "Faust Noise Generator Library");
 		m->declare("noises.lib/version", "1.6.0");
 		m->declare("platform.lib/name", "Generic Platform Library");
@@ -799,16 +799,16 @@ class FaustString : public dsp {
 	}
 	
 	virtual void buildUserInterface(UI* ui_interface) {
-		ui_interface->openVerticalBox("Saite");
-		ui_interface->declare(&fHslider2, "tooltip", "Daueranregung ueber Druck (MPE-Z / Aftertouch)");
+		ui_interface->openVerticalBox("String");
+		ui_interface->declare(&fHslider2, "tooltip", "Sustained excitation via pressure (MPE-Z / aftertouch)");
 		ui_interface->addHorizontalSlider("Bow", &fHslider2, FAUSTFLOAT(0.0f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
-		ui_interface->declare(&fHslider6, "tooltip", "Hoehendaempfung in der Saite");
+		ui_interface->declare(&fHslider6, "tooltip", "Treble damping in the string");
 		ui_interface->addHorizontalSlider("Brightness", &fHslider6, FAUSTFLOAT(0.7f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
 		ui_interface->declare(&fHslider7, "scale", "log");
-		ui_interface->declare(&fHslider7, "tooltip", "Ausklingzeit T60");
+		ui_interface->declare(&fHslider7, "tooltip", "Decay time T60");
 		ui_interface->declare(&fHslider7, "unit", "s");
 		ui_interface->addHorizontalSlider("Decay", &fHslider7, FAUSTFLOAT(4.0f), FAUSTFLOAT(0.1f), FAUSTFLOAT(2e+01f), FAUSTFLOAT(0.01f));
-		ui_interface->declare(&fHslider5, "tooltip", "Anregungsposition, 0.5 = Saitenmitte");
+		ui_interface->declare(&fHslider5, "tooltip", "Excitation position, 0.5 = middle of the string");
 		ui_interface->addHorizontalSlider("Pluck Position", &fHslider5, FAUSTFLOAT(0.2f), FAUSTFLOAT(0.02f), FAUSTFLOAT(0.5f), FAUSTFLOAT(0.001f));
 		ui_interface->declare(&fHslider8, "scale", "log");
 		ui_interface->declare(&fHslider8, "unit", "s");

@@ -1,5 +1,5 @@
-declare name "Trompete";
-declare description "Blechblaeser (vereinfacht): Rohr mit allen Naturtoenen, harte Lippen-Kennlinie, heller Schallbecher";
+declare name "Trumpet";
+declare description "Brass (simplified): tube with all natural harmonics, hard lip curve, bright bell";
 declare visual "brass";
 
 import("stdfaust.lib");
@@ -21,11 +21,11 @@ v = environment {
 // und erzeugt den Blech-Charakter ueber eine harte Lippen-Kennlinie und den Becher.
 
 // ---- Modell-Parameter -------------------------------------------------------
-lipTension  = hslider("Lip Tension [tooltip:Lippenspannung: mehr = haerter und heller. MPE-Y verschiebt sie.]", 0.5, 0, 1, 0.001) : si.smoo;
-brightness  = hslider("Brightness [tooltip:Abstrahlung des Schallbechers: mehr = schmetternd]", 0.5, 0, 1, 0.001) : si.smoo;
-mute        = hslider("Mute [tooltip:Daempfer im Schallbecher]", 0.0, 0, 1, 0.001) : si.smoo;
+lipTension  = hslider("Lip Tension [tooltip:Lip tension: more = harder and brighter. MPE-Y shifts it.]", 0.5, 0, 1, 0.001) : si.smoo;
+brightness  = hslider("Brightness [tooltip:Radiation of the bell: more = blaring]", 0.5, 0, 1, 0.001) : si.smoo;
+mute        = hslider("Mute [tooltip:Mute in the bell]", 0.0, 0, 1, 0.001) : si.smoo;
 breathNoise = hslider("Breath Noise", 0.1, 0, 1, 0.001) : si.smoo;
-vibrato     = hslider("Vibrato [tooltip:Tiefe des Atem-Vibratos (setzt verzoegert ein)]", 0.15, 0, 1, 0.001) : si.smoo;
+vibrato     = hslider("Vibrato [tooltip:Depth of the breath vibrato (delayed onset)]", 0.15, 0, 1, 0.001) : si.smoo;
 attack      = hslider("Attack [unit:s][scale:log]", 0.025, 0.002, 1, 0.001);
 release     = hslider("Release [unit:s][scale:log]", 0.08, 0.005, 2, 0.001);
 

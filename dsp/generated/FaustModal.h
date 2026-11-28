@@ -650,7 +650,7 @@ class FaustModal : public dsp {
 		m->declare("basics.lib/name", "Faust Basic Element Library");
 		m->declare("basics.lib/version", "1.23.0");
 		m->declare("compile_options", "-a C:/Projekte/PhysModSynth/dsp/faust_arch.h -lang cpp -i -fpga-mem-th 4 -ct 1 -cn FaustModal -es 1 -mcd 16 -mdd 1024 -mdy 33 -single -ftz 0");
-		m->declare("description", "Modaler Resonator: Stab / Glocke / Platte aus 8 Eigenmoden");
+		m->declare("description", "Modal resonator: bar / bell / plate made of 8 modes");
 		m->declare("envelopes.lib/ar:author", "Yann Orlarey, Stéphane Letz");
 		m->declare("envelopes.lib/author", "GRAME");
 		m->declare("envelopes.lib/copyright", "GRAME");
@@ -827,13 +827,13 @@ class FaustModal : public dsp {
 		ui_interface->declare(&fHslider4, "scale", "log");
 		ui_interface->declare(&fHslider4, "unit", "s");
 		ui_interface->addHorizontalSlider("Decay", &fHslider4, FAUSTFLOAT(3.0f), FAUSTFLOAT(0.05f), FAUSTFLOAT(2e+01f), FAUSTFLOAT(0.01f));
-		ui_interface->declare(&fHslider3, "tooltip", "Hohe Moden klingen schneller aus");
+		ui_interface->declare(&fHslider3, "tooltip", "High modes decay faster");
 		ui_interface->addHorizontalSlider("HF Damping", &fHslider3, FAUSTFLOAT(0.5f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
-		ui_interface->declare(&fHslider7, "tooltip", "Haerte des Schlaegels");
+		ui_interface->declare(&fHslider7, "tooltip", "Hardness of the mallet");
 		ui_interface->addHorizontalSlider("Hardness", &fHslider7, FAUSTFLOAT(0.6f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
-		ui_interface->declare(&fHslider1, "tooltip", "0 = harmonisch (Saite), 1 = freier Stab");
+		ui_interface->declare(&fHslider1, "tooltip", "0 = harmonic (string), 1 = free bar");
 		ui_interface->addHorizontalSlider("Inharmonicity", &fHslider1, FAUSTFLOAT(1.0f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
-		ui_interface->declare(&fHslider6, "tooltip", "Daueranregung ueber Druck (MPE-Z / Aftertouch)");
+		ui_interface->declare(&fHslider6, "tooltip", "Sustained excitation via pressure (MPE-Z / aftertouch)");
 		ui_interface->addHorizontalSlider("Rub", &fHslider6, FAUSTFLOAT(0.0f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
 		ui_interface->addHorizontalSlider("freq", &fHslider2, FAUSTFLOAT(2.2e+02f), FAUSTFLOAT(2e+01f), FAUSTFLOAT(1.2e+04f), FAUSTFLOAT(0.01f));
 		ui_interface->addHorizontalSlider("gain", &fHslider8, FAUSTFLOAT(0.8f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));

@@ -1,5 +1,6 @@
 #include "Parameters.h"
 
+#include "Language.h"
 #include "live/LiveFaust.h"
 #include "synth/Body.h"
 
@@ -38,16 +39,18 @@ static std::unique_ptr<juce::AudioParameterFloat> createModelParameter (const Re
 
 juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
 {
+    lang::initialise();     // Auswahl-Texte (Modelle, Korpus ...) in der gewaehlten Sprache
+
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
     const auto& types = getResonatorTypes();
 
     // ---- globale Parameter ----------------------------------------------------
     juce::StringArray modelNames;
     for (const auto& type : types)
-        modelNames.add (juce::String (type.name));
+        modelNames.add (TRANS (juce::String (type.name)));
 
     // Letzter Eintrag: Faust-Code, der im laufenden Plugin uebersetzt wird (siehe live/LiveFaust.h)
-    modelNames.add (LiveEngine::modelName);
+    modelNames.add (TRANS (LiveEngine::modelName));
 
     auto global = std::make_unique<juce::AudioProcessorParameterGroup> ("global", "Global", "|");
 
@@ -55,7 +58,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
 
     // Index 0 = klassisches MIDI, 1 = MPE (als Auswahl statt Bool: laesst Platz fuer weitere Modi)
     global->addChild (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { ids::mpe, 1 }, "MIDI Mode",
-                                                                    juce::StringArray { "Classic MIDI", "MPE" }, 1));
+                                                                    juce::StringArray { TRANS ("Classic MIDI"), "MPE" }, 1));
 
     global->addChild (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { ids::bendRange, 1 }, "MPE Bend Range", 1, 96, 48,
                                                                  juce::AudioParameterIntAttributes().withLabel ("st")));
@@ -89,7 +92,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
 
     // Body-Faltung (zuerst in der Kette)
     fx->addChild (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { ids::bodyType, 1 }, "Body",
-                                                                BodyConvolution::getTypeNames(), 0));
+                                                                BodyConvolution::getTypeNames (true), 0));
     addFx (ids::bodyMix,       "Body Mix",        unipolar, 0.0f);
     addFx (ids::pan,           "Pan",             { -1.0f, 1.0f, 0.001f }, 0.0f);
     addFx (ids::spread,        "Spread",          unipolar, 0.0f);
@@ -107,7 +110,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     // ---- je Resonator eine Parameter-Gruppe -------------------------------------
     for (const auto& type : types)
     {
-        auto group = std::make_unique<juce::AudioProcessorParameterGroup> (juce::String (type.id), juce::String (type.name), "|");
+        auto group = std::make_unique<juce::AudioProcessorParameterGroup> (juce::String (type.id), TRANS (juce::String (type.name)), "|");
 
         for (const auto& p : type.params)
             group->addChild (createModelParameter (type, p));

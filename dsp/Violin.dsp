@@ -1,5 +1,5 @@
-declare name "Violine";
-declare description "Gestrichene Saite: Bogen-Reibung in der Rueckkopplung (Wellenleiter nach Smith / STK)";
+declare name "Violin";
+declare description "Bowed string: bow friction in the feedback loop (waveguide after Smith / STK)";
 declare visual "bowed";
 
 import("stdfaust.lib");
@@ -17,11 +17,11 @@ v = environment {
 
 
 // ---- Modell-Parameter -------------------------------------------------------
-bowForce    = hslider("Bow Force [tooltip:Andruck des Bogens: wenig = fluechtig, viel = kratzig]", 0.45, 0, 1, 0.001) : si.smoo;
-bowPosition = hslider("Bow Position [tooltip:Abstand vom Steg. Klein = sul ponticello (hell), gross = sul tasto (weich). MPE-Y verschiebt ihn.]", 0.12, 0.04, 0.4, 0.001) : si.smoo;
-brightness  = hslider("Brightness [tooltip:Hoehenverlust an Steg und Fingern]", 0.6, 0, 1, 0.001) : si.smoo;
-vibrato     = hslider("Vibrato [tooltip:Tiefe des Vibratos. Setzt verzoegert ein, Tempo schwankt leicht.]", 0.3, 0, 1, 0.001) : si.smoo;
-bowNoise    = hslider("Bow Noise [tooltip:Rauschen der Bogenhaare, waechst mit dem Andruck]", 0.2, 0, 1, 0.001) : si.smoo;
+bowForce    = hslider("Bow Force [tooltip:Bow pressure: little = airy, much = scratchy]", 0.45, 0, 1, 0.001) : si.smoo;
+bowPosition = hslider("Bow Position [tooltip:Distance from the bridge. Small = sul ponticello (bright), large = sul tasto (soft). MPE-Y shifts it.]", 0.12, 0.04, 0.4, 0.001) : si.smoo;
+brightness  = hslider("Brightness [tooltip:Treble loss at the bridge and fingers]", 0.6, 0, 1, 0.001) : si.smoo;
+vibrato     = hslider("Vibrato [tooltip:Depth of the vibrato. Delayed onset, speed varies slightly.]", 0.3, 0, 1, 0.001) : si.smoo;
+bowNoise    = hslider("Bow Noise [tooltip:Noise of the bow hair, grows with the bow force]", 0.2, 0, 1, 0.001) : si.smoo;
 attack      = hslider("Attack [unit:s][scale:log]", 0.08, 0.005, 1, 0.001);
 release     = hslider("Release [unit:s][scale:log]", 0.15, 0.01, 3, 0.001);
 

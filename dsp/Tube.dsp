@@ -1,5 +1,5 @@
-declare name "Klarinette";
-declare description "Klarinette: zylindrisches Rohr mit Rohrblatt (nur ungerade Teiltoene)";
+declare name "Clarinet";
+declare description "Clarinet: cylindrical tube with reed (odd harmonics only)";
 declare visual "clarinet";
 
 import("stdfaust.lib");
@@ -17,8 +17,8 @@ v = environment {
 
 
 // ---- Modell-Parameter -------------------------------------------------------
-reedStiffness = hslider("Reed Stiffness [tooltip:Steilheit der Blatt-Kennlinie]", 0.5, 0, 1, 0.001) : si.smoo;
-bellDamping   = hslider("Bell Damping [tooltip:Hoehenverlust an der Stuerze]", 0.3, 0, 1, 0.001) : si.smoo;
+reedStiffness = hslider("Reed Stiffness [tooltip:Steepness of the reed curve]", 0.5, 0, 1, 0.001) : si.smoo;
+bellDamping   = hslider("Bell Damping [tooltip:Treble loss at the bell]", 0.3, 0, 1, 0.001) : si.smoo;
 breathNoise   = hslider("Breath Noise", 0.15, 0, 1, 0.001) : si.smoo;
 attack        = hslider("Attack [unit:s][scale:log]", 0.03, 0.002, 1, 0.001);
 release       = hslider("Release [unit:s][scale:log]", 0.08, 0.005, 2, 0.001);

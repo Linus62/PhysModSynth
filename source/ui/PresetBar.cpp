@@ -44,9 +44,9 @@ void PresetBar::resized()
     const auto gap = 4;
     const auto square = area.getHeight();
 
-    deleteButton.setBounds (area.removeFromRight (64));
+    deleteButton.setBounds (area.removeFromRight (70));
     area.removeFromRight (gap);
-    saveButton.setBounds (area.removeFromRight (56));
+    saveButton.setBounds (area.removeFromRight (80));
     area.removeFromRight (gap * 2);
 
     previousButton.setBounds (area.removeFromLeft (square));
@@ -69,12 +69,12 @@ void PresetBar::updateFromManager()
         const auto& preset = presets.getReference (i);
 
         if (preset.isFactory && ! std::exchange (headingFactory, true))
-            presetBox.addSectionHeading ("Factory");
+            presetBox.addSectionHeading (TRANS ("Factory"));
 
         if (! preset.isFactory && ! std::exchange (headingUser, true))
         {
             presetBox.addSeparator();
-            presetBox.addSectionHeading ("User");
+            presetBox.addSectionHeading (TRANS ("User"));
         }
 
         presetBox.addItem (preset.name, i + 1);
@@ -92,10 +92,10 @@ void PresetBar::updateFromManager()
 
 void PresetBar::showSaveDialog()
 {
-    saveDialog = std::make_unique<juce::AlertWindow> ("Preset speichern", "Name des Presets:", juce::MessageBoxIconType::NoIcon, this);
+    saveDialog = std::make_unique<juce::AlertWindow> (TRANS ("Save preset"), TRANS ("Name of the preset:"), juce::MessageBoxIconType::NoIcon, this);
     saveDialog->addTextEditor ("name", presetManager.getCurrentName());
-    saveDialog->addButton ("Speichern", 1, juce::KeyPress (juce::KeyPress::returnKey));
-    saveDialog->addButton ("Abbrechen", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    saveDialog->addButton (TRANS ("Save"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    saveDialog->addButton (TRANS ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
 
     saveDialog->enterModalState (true, juce::ModalCallbackFunction::create ([safeThis = juce::Component::SafePointer<PresetBar> (this)] (int result)
     {
@@ -109,8 +109,8 @@ void PresetBar::showSaveDialog()
             if (! safeThis->presetManager.saveUserPreset (name))
                 juce::AlertWindow::showAsync (juce::MessageBoxOptions()
                                                   .withIconType (juce::MessageBoxIconType::WarningIcon)
-                                                  .withTitle ("Preset speichern")
-                                                  .withMessage ("Das Preset konnte nicht gespeichert werden:\n"
+                                                  .withTitle (TRANS ("Save preset"))
+                                                  .withMessage (TRANS ("The preset could not be saved:") + "\n"
                                                                     + PresetManager::getUserPresetDirectory().getFullPathName())
                                                   .withButton ("OK", 1)
                                                   .withAssociatedComponent (safeThis.getComponent()),
@@ -130,10 +130,10 @@ void PresetBar::confirmDelete()
 
     const auto options = juce::MessageBoxOptions()
                              .withIconType (juce::MessageBoxIconType::QuestionIcon)
-                             .withTitle ("Preset loeschen")
-                             .withMessage ("\"" + presetManager.getCurrentName() + "\" wirklich loeschen?")
-                             .withButton ("Loeschen", 1)
-                             .withButton ("Abbrechen", 0)
+                             .withTitle (TRANS ("Delete preset"))
+                             .withMessage (TRANS ("Really delete \"%1\"?").replace ("%1", presetManager.getCurrentName()))
+                             .withButton (TRANS ("Delete"), 1)
+                             .withButton (TRANS ("Cancel"), 0)
                              .withAssociatedComponent (this);
 
     juce::AlertWindow::showAsync (options, [safeThis = juce::Component::SafePointer<PresetBar> (this), index] (int result)

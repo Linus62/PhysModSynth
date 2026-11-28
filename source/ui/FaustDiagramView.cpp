@@ -98,8 +98,8 @@ FaustDiagramView::FaustDiagramView()
         addAndMakeVisible (b);
     }
 
-    backButton.setTooltip ("Eine Ebene zurueck");
-    topButton.setTooltip ("Zur obersten Ebene (process)");
+    backButton.setTooltip (TRANS ("One level back"));
+    topButton.setTooltip (TRANS ("To the top level (process)"));
     backButton.onClick = [this] { goBack(); };
     topButton.onClick = [this] { goTop(); };
 
@@ -311,7 +311,7 @@ void FaustDiagramView::updateButtons()
     topButton.setEnabled (! backStack.empty());
 
     if (drawable == nullptr)
-        title.setText (busy ? "Diagramm wird erzeugt ..." : juce::String(), juce::dontSendNotification);
+        title.setText (busy ? TRANS ("Creating diagram ...") : juce::String(), juce::dontSendNotification);
 }
 
 //==============================================================================
@@ -388,19 +388,19 @@ void FaustDiagramView::paint (juce::Graphics& g)
         g.setColour (background.withAlpha (0.9f));
         g.fillRect (box);
         g.setColour (bad);
-        g.drawFittedText ((drawable != nullptr ? juce::String ("Kein neues Diagramm (es bleibt das letzte):\n") : juce::String()) + message,
+        g.drawFittedText ((drawable != nullptr ? TRANS ("No new diagram (the last one stays):") + "\n" : juce::String()) + message,
                           box.reduced (6), juce::Justification::topLeft, 10);
     }
     else if (drawable == nullptr)
     {
         g.setColour (dimText);
-        g.drawFittedText (busy ? "Diagramm wird erzeugt ..." : "Kein Diagramm", textArea, juce::Justification::centred, 3);
+        g.drawFittedText (busy ? TRANS ("Creating diagram ...") : TRANS ("No diagram"), textArea, juce::Justification::centred, 3);
     }
     else if (! links.empty())
     {
         g.setColour (dimText);
         g.setFont (juce::FontOptions (11.0f));
-        g.drawText ("Klick auf dunkelblauen Block = oeffnen  |  Mausrad = zoomen  |  Doppelklick = einpassen",
+        g.drawText (TRANS ("Click a dark blue block = open  |  mouse wheel = zoom  |  double-click = fit"),
                     textArea.removeFromBottom (16), juce::Justification::centredLeft);
     }
 }

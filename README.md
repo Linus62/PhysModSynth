@@ -1,7 +1,8 @@
-| UI | [foleys_gui_magic](https://github.com/ffAudio/foleys_gui_magic) (BSD-3): Layout als XML, im Debug-Build live editierbar; Drehknöpfe, Schieber, Oszilloskop, Spektrum, Pegelanzeige; dazu eine animierte Darstellung des Resonators |# PhysModSynth
+# PhysModSynth
 
-Grundgerüst für einen polyphonen Physical-Modeling-Synthesizer als VST3-Plugin
-(plus Standalone-Programm zum Entwickeln).
+Polyphoner Physical-Modeling-Synthesizer als VST3-Plugin (plus Standalone-Programm zum Entwickeln),
+gebaut für MPE-Controller wie den Expressive E Osmose. Modelle in Faust, eigene Instrumente zur Laufzeit.
+Lizenz: [AGPLv3](LICENSE).
 
 ![Screenshot](docs/screenshot.png)
 
@@ -9,7 +10,7 @@ Grundgerüst für einen polyphonen Physical-Modeling-Synthesizer als VST3-Plugin
 |---|---|
 | DSP | [Faust](https://faust.grame.fr) – jedes Modell ist eine `.dsp`-Datei in `dsp/` |
 | Plugin / VST3 | [JUCE 9](https://juce.com) über CMake |
-| UI | [foleys_gui_magic](https://github.com/ffAudio/foleys_gui_magic) (BSD-3): Layout als XML, im Debug-Build live editierbar; Drehknöpfe, Schieber, Oszilloskop, Spektrum, Pegelanzeige |
+| UI | [foleys_gui_magic](https://github.com/ffAudio/foleys_gui_magic) (BSD-3): Layout als XML, im Debug-Build live editierbar; Drehknöpfe, Schieber, Oszilloskop, Spektrum, Pegelanzeige; dazu eine animierte Darstellung des Resonators |
 | Spielweise | 16 Stimmen, MPE (Druck, Timbre, Pitch-Bend pro Note) oder klassisches MIDI |
 | Presets | XML-Dateien, Werks-Presets einkompiliert, User-Presets im Benutzerordner |
 | Entwicklung | VS Code mit CMake Tools, Tasks und Debug-Konfigurationen in `.vscode/` |
@@ -277,7 +278,13 @@ Farben ändern, mit *File → Save* zurück nach `magic.xml` schreiben, neu baue
 
 Verfügbare Elemente: `View` (Flexbox-Container), `Slider` (rotary, linear, …), `ComboBox`,
 `ToggleButton`, `TextButton`, `Label`, `Plot`, `Meter`, `XYDragComponent`, `KeyboardComponent`,
-`MidiLearn` sowie die fünf eigenen: `PresetBar`, `MidiLearnBox`, `ResonatorView`, `ResonatorPanel` und `FaustCodeButton`.
+`MidiLearn` sowie die eigenen: `PresetBar`, `MidiLearnBox`, `LanguageBox`, `BodyFileButton`, `ResonatorView`,
+`ResonatorPanel` und `FaustCodeButton`.
+
+**Sprache:** Die Oberfläche gibt es auf Englisch und Deutsch (Auswahl oben rechts: *Auto* folgt
+Windows). Texte stehen im Code englisch in `TRANS ("…")`, die deutsche Fassung in
+`resources/lang/de.txt`. Eine weitere Sprache: Datei nach demselben Muster anlegen und in
+`source/Language.cpp` einhängen. Der PluginTest meldet Texte ohne Übersetzung.
 
 - Globale Parameter bindest du mit `parameter="…"` an ein Element.
 - Datenquellen für Plots sind `waveform`, `spectrum` (beide `Plot`) und `output` (`Meter`).
@@ -314,11 +321,20 @@ Presets bleiben also gültig, wenn Modelle oder Regler dazukommen. **MIDI Mode**
 
 ## 7. Lizenzen
 
-- **JUCE 9**: wahlweise AGPLv3 oder die kommerzielle JUCE-Lizenz – vor einer Weitergabe des
-  Plugins die Bedingungen auf <https://juce.com/get-juce> prüfen.
-- **foleys_gui_magic**: BSD-3-Clause.
-- **Faust**: Der erzeugte C++-Code gehört dir; die verwendeten Faust-Bibliotheken haben eigene
-  (überwiegend freizügige) Lizenzen, die im Kopf jeder Bibliotheksfunktion stehen.
+**PhysModSynth** steht unter der **GNU Affero General Public License v3** (siehe [LICENSE](LICENSE)).
+Du darfst es benutzen, verändern und weitergeben; wer eine veränderte Fassung weitergibt (auch als
+fertiges Plugin), muss deren Quellcode unter derselben Lizenz zugänglich machen.
 
-Vor einer Veröffentlichung in `CMakeLists.txt` anpassen: `COMPANY_NAME`, `BUNDLE_ID`,
-`PLUGIN_MANUFACTURER_CODE` und `PLUGIN_CODE`.
+Verwendete Bausteine:
+
+- **JUCE 9**: AGPLv3 oder kommerzielle JUCE-Lizenz. PhysModSynth nutzt die AGPLv3 – deshalb steht
+  auch das Projekt unter dieser Lizenz. Wer das Plugin geschlossen weitergeben will, braucht eine
+  kommerzielle JUCE-Lizenz (<https://juce.com/get-juce>).
+- **foleys_gui_magic**: BSD-3-Clause.
+- **Faust**: Die Faust-Bibliotheken (`stdfaust.lib` usw.) haben eigene, im Kopf jeder Funktion
+  genannte Lizenzen; sie werden beim Übersetzen in `dsp/generated/` eingebaut. Das Live-Modell
+  lädt `faust.dll` aus einer installierten Faust-Distribution; sie wird nicht mitgeliefert.
+- Die eingebauten Korpus-Impulsantworten sind synthetisch erzeugt (keine fremden Aufnahmen).
+
+Hinweis: `PLUGIN_MANUFACTURER_CODE` und `PLUGIN_CODE` in `CMakeLists.txt` nach einer
+Veröffentlichung nicht mehr ändern – Hosts erkennen das Plugin daran.

@@ -42,6 +42,9 @@
              label-text="FFE0A030" margin="0" padding="0"/>
       <PresetBar class="plain" lookAndFeel="FoleysFinest" flex-grow="3"/>
       <MidiLearnBox class="plain" margin="2" max-width="130" min-width="120"/>
+      <LanguageBox class="plain" lookAndFeel="FoleysFinest" margin="9" max-width="104" min-width="96"
+                   combo-background="FF2E333D" combo-text="FFF2F2F2" combo-outline="FF3A404B"
+                   combo-arrow="FFE0A030"/>
     </View>
     <View class="plain" flex-grow="5">
       <View class="panel" caption="Resonator" flex-direction="column" flex-grow="3">
