@@ -131,11 +131,14 @@ static int saveSnapshots (const juce::File& folder)
     // Fenster mit dem Faust-Code (Knopf "Faust Code")
     {
         pms::FaustCodeView codeView (processor);
-        codeView.setSize (920, 780);
+        codeView.setSize (1480, 800);
 
         auto save = [&] (juce::Component& component, const char* name)
         {
             pumpMessages (100);
+
+            for (int i = 0; i < 1000 && codeView.getDiagramView().isBusy(); ++i)
+                pumpMessages (10);
             const auto file = folder.getChildFile (name);
             file.deleteFile();
 
@@ -502,6 +505,16 @@ int main (int argc, char* argv[])
             check (getParam (state, "Flute_brightness") < 0.01f, "CC 22 bewegt einen Regler eines festen Modells");
             check (map.getLastController() == 22, "der zuletzt bewegte Controller wird gemeldet");
 
+            // Anzeige, was ankommt: Mackie-Control-Fader senden Pitchbend statt CC
+            using Activity = pms::MidiActivity;
+            check (Activity::kindOf (processor.getLastMidiActivity()) == Activity::controller && Activity::numberOf (processor.getLastMidiActivity()) == 22,
+                   "letzte MIDI-Nachricht: " + Activity::describe (processor.getLastMidiActivity()));
+            render (processor, events ({ juce::MidiMessage::pitchWheel (3, 12000) }), 0.02);
+            check (Activity::kindOf (processor.getLastMidiActivity()) == Activity::pitchBend && Activity::channelOf (processor.getLastMidiActivity()) == 3,
+                   "Pitchbend wird erkannt und angezeigt: " + Activity::describe (processor.getLastMidiActivity()));
+            render (processor, events ({ juce::MidiMessage::pitchWheel (3, 8192), juce::MidiMessage::noteOn (1, 60, 0.5f), juce::MidiMessage::noteOff (1, 60) }), 0.02);
+            check (Activity::kindOf (processor.getLastMidiActivity()) == Activity::pitchBend, "Noten aendern die Anzeige nicht");
+
             processor.mapMidiController (23, pms::ids::reverbMix);
             check (map.getEntries().size() == 2, "pro Regler nur ein Controller: neue Zuordnung ersetzt die alte");
             sendController (21, 0);
@@ -744,6 +757,51 @@ int main (int argc, char* argv[])
             setParam (state, pms::ids::model, 0.0f);
             setParam (state, pms::ids::mpe, 1.0f);
             folder.getParentDirectory().deleteRecursively();
+        }
+        else
+        {
+            std::printf ("  [ -- ] uebersprungen: %s\n", pms::LiveEngine::getUnavailableReason().toRawUTF8());
+        }
+
+        // Blockdiagramm neben dem Faust-Code
+        std::printf ("Blockdiagramm\n");
+
+        if (pms::LiveEngine::isAvailable())
+        {
+            const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("PhysModSynthTest-Diagramm");
+            folder.deleteRecursively();
+            juce::String error;
+
+            const auto start = juce::Time::getMillisecondCounterHiRes();
+            const auto top = pms::LiveEngine::createDiagrams (PhysModSynthProcessor::getModelSource ("Violin"), folder, error);
+            const auto ms = juce::Time::getMillisecondCounterHiRes() - start;
+            const auto pages = folder.findChildFiles (juce::File::findFiles, true, "*.svg").size();
+            check (top.existsAsFile() && pages > 10,
+                   "Violine: " + juce::String (pages) + " SVG-Seiten in " + juce::String (juce::roundToInt (ms)) + " ms " + error);
+
+            pms::LiveEngine::createDiagrams ("process = undefiniert;", folder.getChildFile ("fehler"), error);
+            check (error.isNotEmpty(), "fehlerhafter Code meldet: " + error.upToFirstOccurrenceOf ("\n", false, false));
+
+            // Ansicht: Diagramm im Hintergrund erzeugen, anzeigen, Block oeffnen, zurueck
+            pms::FaustDiagramView view;
+            view.setSize (800, 600);
+            view.setCode (PhysModSynthProcessor::getModelSource ("Violin"));
+
+            for (int i = 0; i < 1000 && view.isBusy(); ++i)
+                pumpMessages (10);
+
+            check (view.getCurrentPage().getFileName() == "process.svg" && view.getNumLinks() > 0,
+                   "Ansicht zeigt process.svg mit " + juce::String (view.getNumLinks()) + " anklickbaren Bloecken");
+
+            const auto image = view.createComponentSnapshot (view.getLocalBounds());
+            int coloured = 0;
+
+            for (int y = 40; y < image.getHeight(); y += 4)
+                for (int x = 0; x < image.getWidth(); x += 4)
+                    coloured += image.getPixelAt (x, y).getBrightness() > 0.9f ? 1 : 0;
+
+            check (coloured > 500, "Diagramm wird gezeichnet (" + juce::String (coloured) + " helle Punkte)");
+            folder.deleteRecursively();
         }
         else
         {

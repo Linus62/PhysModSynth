@@ -71,6 +71,7 @@ target_sources(PhysModSynth PRIVATE
     source/synth/SynthEngine.cpp
     source/ui/BodyFileButton.cpp
     source/ui/FaustCodeView.cpp
+    source/ui/FaustDiagramView.cpp
     source/ui/MidiLearn.cpp
     source/ui/PresetBar.cpp
     source/ui/ResonatorPanel.cpp

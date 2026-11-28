@@ -6,6 +6,7 @@
  // C-Schnittstelle von libfaust: faust.dll ist mit einer anderen C++-Laufzeit gebaut als
  // dieses Projekt, std::string darf die DLL-Grenze deshalb nicht ueberqueren.
  #include "faust/dsp/llvm-dsp-c.h"
+ #include "faust/dsp/libfaust-c.h"      // generateCAuxFilesFromString (Blockdiagramme)
 
  #if JUCE_WINDOWS
   #define NOMINMAX
@@ -465,6 +466,46 @@ bool LiveEngine::saveToCurrentFile()
     return file.replaceWithText (getDraft(), false, false, nullptr);     // Zeilenenden unveraendert lassen
 }
 juce::String LiveEngine::getUnavailableReason()    { return faustLibrary().reason; }
+
+juce::File LiveEngine::createDiagrams (const juce::String& code, const juce::File& folder, juce::String& error)
+{
+    if (! faustLibrary().loaded)
+    {
+        error = faustLibrary().reason;
+        return {};
+    }
+
+   #if PMS_FAUST_LIVE
+    folder.createDirectory();
+
+    const auto libraryFolder = faustLibrary().libraryFolder.toStdString();
+    const auto outputFolder = folder.getFullPathName().toStdString();
+    const char* arguments[] = { "-I", libraryFolder.c_str(), "-svg", "-O", outputFolder.c_str() };
+    char message[4096] = "";
+    bool ok = false;
+
+    {
+        const juce::ScopedLock lock (faustLock());
+        ok = generateCAuxFilesFromString ("Diagramm", code.toRawUTF8(), 5, arguments, message);
+    }
+
+    // Faust legt einen Unterordner "<name>-svg" an; die oberste Ebene heisst process.svg
+    for (const auto& file : folder.findChildFiles (juce::File::findFiles, true, "process.svg"))
+        if (ok)
+            return file;
+
+    error = juce::String::fromUTF8 (message).trim();
+
+    if (error.isEmpty())
+        error = "Der Faust-Compiler hat kein Blockdiagramm erzeugt.";
+
+    return {};
+   #else
+    juce::ignoreUnused (code, folder);
+    error = faustLibrary().reason;
+    return {};
+   #endif
+}
 
 //==============================================================================
 juce::String LiveEngine::getDraft() const

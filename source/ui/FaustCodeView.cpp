@@ -18,6 +18,9 @@ namespace
     const juce::Colour bad        { 0xFFE8736B };
 
     const int compileDelayMs = 600;             // so lange nach dem letzten Tastendruck wird uebersetzt
+    const int wideWindowWidth = 1480;           // Fensterbreite mit Diagramm
+
+    bool diagramShown = true;                   // Diagramm neben dem Code (merkt sich die letzte Wahl)
 
     juce::String loadLibrarySource()
     {
@@ -79,7 +82,7 @@ FaustCodeView::FaustCodeView (PhysModSynthProcessor& p)
     output.setColour (juce::TextEditor::outlineColourId, panel);
     output.setColour (juce::TextEditor::focusedOutlineColourId, panel);
 
-    for (auto* b : { &modelButton, &libraryButton, &copyButton, &editLiveButton, &templateButton, &revertButton, &saveButton, &saveAsButton, &errorLineButton })
+    for (auto* b : { &modelButton, &libraryButton, &copyButton, &editLiveButton, &templateButton, &revertButton, &saveButton, &saveAsButton, &errorLineButton, &diagramButton })
     {
         b->setColour (juce::TextButton::buttonColourId, panel);
         b->setColour (juce::TextButton::buttonOnColourId, accent);
@@ -109,6 +112,18 @@ FaustCodeView::FaustCodeView (PhysModSynthProcessor& p)
     saveAsButton.onClick = [this] { saveAs(); };
     errorLineButton.onClick = [this] { jumpToErrorLine(); };
 
+    diagramButton.setTooltip ("Blockdiagramm des Codes daneben anzeigen (wie \"faust -svg\" bzw. die Faust-IDE)");
+    diagramButton.setClickingTogglesState (true);
+    diagramButton.onClick = [this] { setDiagramShown (diagramButton.getToggleState()); };
+    diagramButton.setVisible (true);
+
+    // Code | Trennbalken | Diagramm - der Balken laesst sich ziehen
+    splitLayout.setItemLayout (0, 250, -1.0, -0.45);
+    splitLayout.setItemLayout (1, 6, 6, 6);
+    splitLayout.setItemLayout (2, 250, -1.0, -0.55);
+    addChildComponent (splitBar);
+    addChildComponent (diagram);
+
     hint.setColour (juce::Label::textColourId, dimText);
     hint.setFont (juce::FontOptions (13.0f));
     hint.setJustificationType (juce::Justification::centredRight);
@@ -124,6 +139,46 @@ FaustCodeView::FaustCodeView (PhysModSynthProcessor& p)
     document.addListener (this);
     live.addChangeListener (this);
     modelAttachment.sendInitialUpdate();
+    setDiagramShown (diagramShown);
+}
+
+bool FaustCodeView::isDiagramShownByDefault()
+{
+    return diagramShown;
+}
+
+void FaustCodeView::setDiagramShown (bool shouldShow)
+{
+    diagramShown = shouldShow;
+    diagramButton.setToggleState (shouldShow, juce::dontSendNotification);
+    diagram.setVisible (shouldShow);
+    splitBar.setVisible (shouldShow);
+
+    // Das Fenster verbreitern, damit Code und Diagramm Platz haben
+    if (auto* window = findParentComponentOfClass<juce::DocumentWindow>(); window != nullptr && shouldShow && window->getWidth() < wideWindowWidth - 100)
+    {
+        const auto screen = juce::Desktop::getInstance().getDisplays().getDisplayForRect (window->getScreenBounds());
+        const auto maxWidth = screen != nullptr ? juce::roundToInt (screen->userBounds.getWidth()) - 40 : wideWindowWidth;
+        window->setSize (juce::jmin (wideWindowWidth, maxWidth), window->getHeight());
+    }
+
+    updateDiagram();
+    resized();
+}
+
+void FaustCodeView::updateDiagram()
+{
+    if (! diagram.isVisible())
+        return;
+
+    if (shown == Shown::library)
+        diagram.showMessage ("voice.lib ist eine Bibliothek ohne \"process\" - davon gibt es kein Diagramm.");
+    else if (! LiveEngine::isAvailable())
+        diagram.showMessage ("Das Diagramm braucht libfaust (wie das Live-Modell):\n" + LiveEngine::getUnavailableReason());
+    else if (isLive())
+        diagram.setCode (live.getRunningCode().isNotEmpty() ? live.getRunningCode() : live.getDraft());   // nur Code, der sich uebersetzen liess
+    else
+        diagram.setCode (PhysModSynthProcessor::getModelSource (juce::String (getResonatorTypes()[(size_t) modelIndex].id)));
 }
 
 FaustCodeView::~FaustCodeView()
@@ -181,6 +236,7 @@ void FaustCodeView::showModel (int newModelIndex)
     modelButton.setToggleState (true, juce::dontSendNotification);
     libraryButton.setToggleState (false, juce::dontSendNotification);
     updateLiveStatus();
+    updateDiagram();
     resized();
 }
 
@@ -197,6 +253,7 @@ void FaustCodeView::showLibrary()
     modelButton.setToggleState (false, juce::dontSendNotification);
     libraryButton.setToggleState (true, juce::dontSendNotification);
     updateLiveStatus();
+    updateDiagram();
     resized();
 }
 
@@ -285,6 +342,7 @@ void FaustCodeView::changeListenerCallback (juce::ChangeBroadcaster*)
         setEditorText (live.getDraft());
 
     updateLiveStatus();
+    updateDiagram();
     resized();
 }
 
@@ -458,6 +516,8 @@ void FaustCodeView::resized()
     }
 
     copyButton.setBounds (bar.removeFromRight (64));
+    bar.removeFromRight (4);
+    diagramButton.setBounds (bar.removeFromRight (84));
     bar.removeFromRight (8);
 
     if (errorLineButton.isVisible())
@@ -475,7 +535,16 @@ void FaustCodeView::resized()
     }
 
     area.removeFromTop (6);
-    editor.setBounds (area);
+
+    if (diagram.isVisible())
+    {
+        juce::Component* parts[] = { &editor, &splitBar, &diagram };
+        splitLayout.layOutComponents (parts, 3, area.getX(), area.getY(), area.getWidth(), area.getHeight(), false, true);
+    }
+    else
+    {
+        editor.setBounds (area);
+    }
 }
 
 //==============================================================================
@@ -490,7 +559,7 @@ public:
         setContentOwned (new FaustCodeView (processor), false);
         setResizable (true, true);
         setResizeLimits (640, 360, 2400, 2000);
-        centreWithSize (920, 780);
+        centreWithSize (FaustCodeView::isDiagramShownByDefault() ? wideWindowWidth : 920, 800);
         setVisible (true);
     }
 

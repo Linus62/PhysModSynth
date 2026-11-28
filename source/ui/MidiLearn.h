@@ -9,6 +9,49 @@ class PhysModSynthProcessor;
 namespace pms
 {
 
+/** Kurzform einer MIDI-Nachricht fuer die Anzeige beim Lernen (ohne Noten, ohne Takt/Active Sensing):
+    Art << 16 | Kanal << 8 | Nummer. 0 = nichts Anzeigbares. */
+struct MidiActivity
+{
+    enum Kind : juce::uint32 { none = 0, controller, pitchBend, channelPressure, polyPressure, programChange };
+
+    static juce::uint32 encode (const juce::MidiMessage& m)
+    {
+        const auto pack = [&m] (Kind kind, int number)
+        {
+            return ((juce::uint32) kind << 16) | ((juce::uint32) m.getChannel() << 8) | (juce::uint32) (number & 0x7f);
+        };
+
+        if (m.isController())           return pack (controller, m.getControllerNumber());
+        if (m.isPitchWheel())           return pack (pitchBend, 0);
+        if (m.isChannelPressure())      return pack (channelPressure, 0);
+        if (m.isAftertouch())           return pack (polyPressure, m.getNoteNumber());
+        if (m.isProgramChange())        return pack (programChange, m.getProgramChangeNumber());
+        return 0;
+    }
+
+    static Kind kindOf (juce::uint32 code)      { return (Kind) (code >> 16); }
+    static int channelOf (juce::uint32 code)    { return (int) ((code >> 8) & 0xff); }
+    static int numberOf (juce::uint32 code)     { return (int) (code & 0x7f); }
+
+    /** z.B. "Pitchbend K3" */
+    static juce::String describe (juce::uint32 code)
+    {
+        const auto channel = " K" + juce::String (channelOf (code));
+
+        switch (kindOf (code))
+        {
+            case controller:      return "CC " + juce::String (numberOf (code)) + channel;
+            case pitchBend:       return "Pitchbend" + channel;
+            case channelPressure: return "Aftertouch" + channel;
+            case polyPressure:    return "Poly-AT" + channel;
+            case programChange:   return "Prog " + juce::String (numberOf (code) + 1) + channel;
+            case none:
+            default:              return {};
+        }
+    }
+};
+
 /** Zuordnung MIDI-Controller (CC) -> Regler.
 
     Die eigentliche Arbeit fuer Host-Parameter macht foleys_gui_magic (MidiParameterMapper):
@@ -77,9 +120,12 @@ public:
 private:
     void timerCallback() override;
     void showMenu();
+    void updateTooltip();
+    bool isShowingOtherMessage() const;
 
     PhysModSynthProcessor& processor;
     int shownController = -1, shownCount = -1;
+    juce::uint32 shownActivity = 0xffffffff;
     bool dragging = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MidiLearnBox)

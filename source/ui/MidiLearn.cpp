@@ -140,8 +140,7 @@ void MidiMappings::updateLiveMap()
 //==============================================================================
 MidiLearnBox::MidiLearnBox (PhysModSynthProcessor& p) : processor (p)
 {
-    setTooltip ("MIDI Learn: einen Regler am Controller bewegen (dabei keine Taste spielen), dann dieses Feld "
-                "mit der Maus auf einen Drehknopf ziehen. Anklicken zeigt die Zuordnungen und entfernt sie.");
+    updateTooltip();
     setMouseCursor (juce::MouseCursor::DraggingHandCursor);
     startTimerHz (10);
 }
@@ -150,19 +149,47 @@ void MidiLearnBox::timerCallback()
 {
     const auto cc = processor.getMidiMappings().getLastController();
     const auto count = (int) processor.getMidiMappings().getEntries().size();
+    const auto activity = processor.getLastMidiActivity();
 
-    if (cc != shownController || count != shownCount)
+    if (cc != shownController || count != shownCount || activity != shownActivity)
     {
         shownController = cc;
         shownCount = count;
+        shownActivity = activity;
+        updateTooltip();
         repaint();
     }
+}
+
+bool MidiLearnBox::isShowingOtherMessage() const
+{
+    // Zuletzt kam etwas anderes als ein CC (z.B. Pitchbend eines Mackie-Faders)
+    return shownActivity != 0 && MidiActivity::kindOf (shownActivity) != MidiActivity::controller;
+}
+
+void MidiLearnBox::updateTooltip()
+{
+    juce::String tip ("MIDI Learn: einen Regler am Controller bewegen (dabei keine Taste spielen), dann dieses Feld "
+                      "mit der Maus auf einen Drehknopf ziehen. Anklicken zeigt die Zuordnungen und entfernt sie.");
+
+    if (shownActivity == 0)
+        tip << "\n\nBisher ist keine MIDI-Nachricht angekommen (ausser evtl. Noten). Pruefen: In Cubase den MIDI-Eingang "
+               "der Instrumentenspur (\"All MIDI Inputs\" oder das Geraet) - ein Geraet, das als Mackie Control bzw. "
+               "MIDI Remote eingerichtet ist, geht an Cubase und nicht an die Spur. In der Standalone-Version: "
+               "Options > Audio/MIDI Settings > MIDI-Eingang aktivieren.";
+    else if (isShowingOtherMessage())
+        tip << "\n\nZuletzt angekommen: " << MidiActivity::describe (shownActivity) << " - lernbar sind nur Controller (CC). "
+               "Mackie-Control-Geraete senden fuer Fader Pitchbend (Kanal = Fader). Den Controller in einen CC-Modus "
+               "umschalten (beim M-VAVE SMC-Mixer z.B. SHIFT + [ > ]).";
+
+    setTooltip (tip);
 }
 
 void MidiLearnBox::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat().reduced (1.0f);
-    const bool usable = isLearnable (shownController);
+    const bool other = isShowingOtherMessage();
+    const bool usable = ! other && isLearnable (shownController);
 
     g.setColour (panel);
     g.fillRoundedRectangle (area, 5.0f);
@@ -172,6 +199,18 @@ void MidiLearnBox::paint (juce::Graphics& g)
     auto textArea = getLocalBounds().reduced (6, 3);
 
     g.setFont (juce::FontOptions (11.0f));
+
+    if (other)
+    {
+        // Es kommt MIDI an, aber kein CC - z.B. Fader eines Mackie-Control-Geraets (Pitchbend)
+        g.setColour (juce::Colour (0xFFE8736B));
+        g.drawText ("kein CC empfangen", textArea.removeFromTop (textArea.getHeight() / 2), juce::Justification::centred);
+        g.setFont (juce::FontOptions (13.0f));
+        g.setColour (text);
+        g.drawText (MidiActivity::describe (shownActivity), textArea, juce::Justification::centred);
+        return;
+    }
+
     g.setColour (dimText);
     g.drawText ("MIDI Learn" + (shownCount > 0 ? "  (" + juce::String (shownCount) + ")" : juce::String()),
                 textArea.removeFromTop (textArea.getHeight() / 2), juce::Justification::centred);
@@ -190,7 +229,7 @@ void MidiLearnBox::mouseDrag (const juce::MouseEvent& event)
 
     const auto cc = processor.getMidiMappings().getLastController();
 
-    if (! isLearnable (cc))
+    if (! isLearnable (cc) || isShowingOtherMessage())
         return;
 
     // Gleiche Kennung wie das MidiLearn-Feld von foleys_gui_magic: jeder Regler nimmt sie an

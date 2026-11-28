@@ -50,6 +50,10 @@ public:
     int getLastMidiController() const                     { return magicState.getLastController(); }
     void mapMidiController (int cc, const juce::String& parameterId)   { magicState.mapMidiController (cc, parameterId); }
 
+    /** Zuletzt empfangene MIDI-Nachricht ausser Noten - zeigt beim MIDI Learn, was ein Controller
+        wirklich sendet (z.B. Pitchbend statt CC im Mackie-Modus). Siehe pms::MidiActivity. */
+    juce::uint32 getLastMidiActivity() const              { return lastMidiActivity.load(); }
+
     /** Faust-Quelltext eines fest eingebauten Modells (einkompilierte .dsp-Datei). */
     static juce::String getModelSource (const juce::String& modelId);
 
@@ -61,6 +65,7 @@ private:
     // uebersetzt den Live-Code, sobald das Live-Modell gewaehlt wird (nicht schon beim Laden des Plugins)
     std::unique_ptr<juce::ParameterAttachment> liveModelAttachment;
     std::unique_ptr<pms::MidiMappings> midiMappings;
+    std::atomic<juce::uint32> lastMidiActivity { 0 };
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (PhysModSynthProcessor)
 

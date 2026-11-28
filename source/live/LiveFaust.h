@@ -91,6 +91,11 @@ public:
     bool saveToCurrentFile();
     static juce::String getUnavailableReason();
 
+    /** Blockdiagramme wie "faust -svg": schreibt die SVG-Dateien nach `folder` und liefert
+        die oberste Ebene (process.svg). Bei einem Fehler: leere Datei und Meldung in `error`.
+        Aus jedem Thread aufrufbar (libfaust ist durch einen Lock geschuetzt). */
+    static juce::File createDiagrams (const juce::String& code, const juce::File& folder, juce::String& error);
+
     //==========================================================================
     // Message-Thread
 

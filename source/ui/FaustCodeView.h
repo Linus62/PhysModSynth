@@ -1,6 +1,7 @@
 #pragma once
 
 #include "live/LiveFaust.h"
+#include "FaustDiagramView.h"
 
 #include <foleys_gui_magic/foleys_gui_magic.h>
 
@@ -31,6 +32,10 @@ public:
     void paint (juce::Graphics&) override;
     bool keyPressed (const juce::KeyPress&) override;
 
+    /** Wird das Blockdiagramm neben dem Code gezeigt? (gilt fuer alle Fenster, bis zum Programmende) */
+    static bool isDiagramShownByDefault();
+    FaustDiagramView& getDiagramView()      { return diagram; }
+
 private:
     enum class Shown { model, library };
 
@@ -55,6 +60,10 @@ private:
     void saveAs();
     void jumpToErrorLine();
 
+    // Blockdiagramm neben dem Code
+    void setDiagramShown (bool shouldShow);
+    void updateDiagram();
+
     PhysModSynthProcessor& processor;
     LiveEngine& live;
 
@@ -67,7 +76,12 @@ private:
     juce::TextButton editLiveButton { "Im Live-Modell bearbeiten" };
     juce::TextButton templateButton { "Vorlage..." }, revertButton { "Zurueck" }, saveButton { "Speichern" }, saveAsButton { "Speichern als..." };
     juce::TextButton errorLineButton;
+    juce::TextButton diagramButton { "Diagramm" };
     juce::Label hint;
+
+    FaustDiagramView diagram;
+    juce::StretchableLayoutManager splitLayout;
+    juce::StretchableLayoutResizerBar splitBar { &splitLayout, 1, true };
 
     int modelIndex = 0;
     Shown shown = Shown::model;

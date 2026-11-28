@@ -103,6 +103,11 @@ void PhysModSynthProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     juce::ScopedNoDenormals noDenormals;
     buffer.clear();
 
+    // Fuer die Anzeige beim MIDI Learn: was kommt an (ohne Noten)?
+    for (const auto metadata : midi)
+        if (const auto code = pms::MidiActivity::encode (metadata.getMessage()); code != 0)
+            lastMidiActivity.store (code, std::memory_order_relaxed);
+
     // Bildschirm-Keyboard des GUIs einmischen und MIDI-Learn bedienen
     magicState.processMidiBuffer (midi, buffer.getNumSamples(), true);
 
