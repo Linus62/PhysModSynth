@@ -1,6 +1,7 @@
 #include "MidiLearn.h"
 
 #include "PluginProcessor.h"
+#include "ResonatorPanel.h"
 
 namespace pms
 {
@@ -138,11 +139,247 @@ void MidiMappings::updateLiveMap()
 }
 
 //==============================================================================
+MidiLearnOverlay::MidiLearnOverlay (MidiLearnBox& b, PhysModSynthProcessor& p) : box (b), processor (p)
+{
+    setInterceptsMouseClicks (false, false);
+    startTimerHz (5);
+}
+
+MidiLearnOverlay::~MidiLearnOverlay()
+{
+    attachTo (nullptr);
+}
+
+void MidiLearnOverlay::attachTo (juce::Component* newEditor)
+{
+    if (editor != nullptr)
+    {
+        editor->removeComponentListener (this);
+        editor->removeChildComponent (this);
+    }
+
+    editor = newEditor;
+
+    if (editor != nullptr)
+    {
+        editor->addAndMakeVisible (this);
+        editor->addComponentListener (this);
+        setBounds (editor->getLocalBounds());
+        toFront (false);
+    }
+}
+
+void MidiLearnOverlay::componentMovedOrResized (juce::Component& component, bool, bool)
+{
+    setBounds (component.getLocalBounds());
+}
+
+std::vector<MidiLearnOverlay::Target> MidiLearnOverlay::findTargets (juce::Component& editor, PhysModSynthProcessor& processor)
+{
+    std::vector<Target> found;
+
+    std::function<void (juce::Component&)> visit = [&] (juce::Component& c)
+    {
+        if (! c.isShowing())
+            return;
+
+        if (auto* panelItem = dynamic_cast<ResonatorPanelItem*> (&c))
+        {
+            // Die Knoepfe des Resonators wechseln mit dem Modell
+            if (auto* resonatorPanel = panelItem->getPanel())
+                for (const auto& knob : resonatorPanel->getKnobAreas())
+                    found.push_back ({ knob.parameterId, knob.name, editor.getLocalArea (resonatorPanel, knob.bounds) });
+
+            return;
+        }
+
+        if (auto* item = dynamic_cast<foleys::GuiItem*> (&c); item != nullptr && item->getNumChildComponents() <= 1)
+        {
+            // Einzelner Regler aus magic.xml (Slider, ComboBox ...)
+            const auto id = item->getControlledParameterID (item->getLocalBounds().getCentre());
+
+            if (auto* parameter = id.isNotEmpty() ? processor.getParameters().getParameter (id) : nullptr)
+            {
+                found.push_back ({ id, parameter->getName (64), editor.getLocalArea (item, item->getLocalBounds()) });
+                return;
+            }
+        }
+
+        for (auto* child : c.getChildren())
+            visit (*child);
+    };
+
+    visit (editor);
+    return found;
+}
+
+const MidiLearnOverlay::Target* MidiLearnOverlay::targetAt (juce::Point<int> position) const
+{
+    for (const auto& t : targets)
+        if (t.bounds.contains (position))
+            return &t;
+
+    return nullptr;
+}
+
+void MidiLearnOverlay::timerCallback()
+{
+    if (editor == nullptr)
+        return;
+
+    const bool dragging = box.isDragging();
+
+    if (dragging != wasDragging)
+    {
+        wasDragging = dragging;
+        startTimerHz (dragging ? 30 : 5);
+    }
+
+    // Andere Teile des GUIs koennen spaeter hinzukommen - die Ebene bleibt oben
+    if (editor->getChildren().getLast() != this)
+        toFront (false);
+
+    targets = findTargets (*editor, processor);
+
+    std::map<juce::String, int> newControllers;
+    for (const auto& e : processor.getMidiMappings().getEntries())
+        newControllers[e.parameterId] = e.cc;
+
+    // Neu zugeordnet? Dann diesen Knopf kurz aufleuchten lassen
+    for (const auto& [id, cc] : newControllers)
+        if (auto it = controllerOf.find (id); (it == controllerOf.end() || it->second != cc) && ! signature.isEmpty())
+        {
+            flashId = id;
+            flashStart = juce::Time::getMillisecondCounter();
+        }
+
+    controllerOf = std::move (newControllers);
+
+    juce::String newHovered;
+
+    if (dragging)
+        if (const auto* t = targetAt (getLocalPoint (nullptr, juce::Desktop::getMousePosition())))
+            newHovered = t->parameterId;
+
+    hoveredId = newHovered;
+
+    juce::String newSignature ("x");
+    for (const auto& t : targets)
+        newSignature << t.parameterId << t.bounds.toString() << (controllerOf.count (t.parameterId) ? controllerOf[t.parameterId] : 0);
+
+    const bool flashing = flashId.isNotEmpty() && juce::Time::getMillisecondCounter() - flashStart < 1200;
+
+    if (! flashing && flashId.isNotEmpty())
+    {
+        flashId.clear();
+        repaint();
+    }
+
+    if (newSignature != signature || dragging || flashing)
+    {
+        signature = newSignature;
+        repaint();
+    }
+
+    if (flashing && getTimerInterval() > 40)
+        startTimerHz (30);
+    else if (! flashing && ! dragging && getTimerInterval() < 100)
+        startTimerHz (5);
+}
+
+void MidiLearnOverlay::paint (juce::Graphics& g)
+{
+    const auto now = juce::Time::getMillisecondCounter();
+
+    for (const auto& t : targets)
+    {
+        const auto area = t.bounds.toFloat().reduced (1.0f);
+
+        // Gerade zugeordnet: kurz aufleuchten, dann ausblenden
+        if (t.parameterId == flashId)
+        {
+            const auto alpha = 1.0f - juce::jlimit (0.0f, 1.0f, (float) (now - flashStart) / 1200.0f);
+            g.setColour (accent.withAlpha (0.35f * alpha));
+            g.fillRoundedRectangle (area, 6.0f);
+            g.setColour (accent.withAlpha (alpha));
+            g.drawRoundedRectangle (area, 6.0f, 2.0f);
+        }
+
+        // Schild mit der CC-Nummer rechts neben dem Drehknopf (bei schmalen Reglern nur die Zahl)
+        if (auto it = controllerOf.find (t.parameterId); it != controllerOf.end())
+        {
+            const auto label = (area.getWidth() >= 90.0f ? "CC " : "") + juce::String (it->second);
+            const juce::Font font (juce::FontOptions (10.0f, juce::Font::bold));
+            const auto width = juce::GlyphArrangement::getStringWidthInt (font, label) + 8;
+            const juce::Rectangle<float> tag (area.getRight() - (float) width, area.getCentreY() - 14.0f, (float) width, 13.0f);
+
+            g.setColour (accent.withAlpha (0.9f));
+            g.fillRoundedRectangle (tag, 3.0f);
+            g.setColour (juce::Colour (0xFF1A1D23));
+            g.setFont (font);
+            g.drawText (label, tag, juce::Justification::centred);
+        }
+    }
+
+    // Beim Ziehen: Ziel unter der Maus hervorheben
+    if (box.isDragging())
+    {
+        const auto cc = box.getDraggedController();
+
+        for (const auto& t : targets)
+        {
+            if (t.parameterId != hoveredId)
+                continue;
+
+            const auto area = t.bounds.toFloat().reduced (1.0f);
+            g.setColour (accent.withAlpha (0.18f));
+            g.fillRoundedRectangle (area, 6.0f);
+            g.setColour (accent);
+            g.drawRoundedRectangle (area, 6.0f, 2.0f);
+
+            const auto caption = "CC " + juce::String (cc) + "  ->  " + t.name;
+            const juce::Font font (juce::FontOptions (13.0f, juce::Font::bold));
+            const auto width = (float) juce::GlyphArrangement::getStringWidthInt (font, caption) + 16.0f;
+            auto bubble = juce::Rectangle<float> (width, 22.0f).withCentre ({ area.getCentreX(), area.getY() - 14.0f });
+            bubble = bubble.constrainedWithin (getLocalBounds().toFloat());
+
+            g.setColour (juce::Colour (0xF01A1D23));
+            g.fillRoundedRectangle (bubble, 5.0f);
+            g.setColour (accent);
+            g.drawRoundedRectangle (bubble, 5.0f, 1.2f);
+            g.setColour (text);
+            g.setFont (font);
+            g.drawText (caption, bubble, juce::Justification::centred);
+        }
+    }
+}
+
+//==============================================================================
 MidiLearnBox::MidiLearnBox (PhysModSynthProcessor& p) : processor (p)
 {
+    overlay = std::make_unique<MidiLearnOverlay> (*this, p);
     updateTooltip();
     setMouseCursor (juce::MouseCursor::DraggingHandCursor);
     startTimerHz (10);
+}
+
+MidiLearnBox::~MidiLearnBox()
+{
+    overlay.reset();
+}
+
+int MidiLearnBox::getDraggedController() const
+{
+    return processor.getLastMidiController();
+}
+
+void MidiLearnBox::parentHierarchyChanged()
+{
+    // Die Anzeige-Ebene liegt ueber dem ganzen Plugin-Fenster
+    auto* editor = findParentComponentOfClass<juce::AudioProcessorEditor>();
+
+    if (overlay != nullptr && overlay->getParentComponent() != editor)
+        overlay->attachTo (editor);
 }
 
 void MidiLearnBox::timerCallback()

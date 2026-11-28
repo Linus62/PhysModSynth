@@ -170,6 +170,15 @@ static int saveSnapshots (const juce::File& folder)
         }
 
         save (*editor, "Live.png");
+
+        // MIDI Learn: zugeordnete Knoepfe tragen ein Schild "CC n"
+        setParam (state, pms::ids::model, 3.0f);
+        processor.getMidiMappings().clear();
+        processor.mapMidiController (21, pms::ids::reverbMix);
+        processor.mapMidiController (22, "Flute_brightness");
+        pumpMessages (1500);
+        save (*editor, "MidiLearn.png");
+        processor.getMidiMappings().clear();
     }
 
     return 0;
@@ -573,6 +582,54 @@ int main (int argc, char* argv[])
 
                 check (first == "Flute_attack" && last == "Flute_vibrato" && outside.isEmpty(),
                        "Resonator-Knoepfe sind Ziel fuer MIDI Learn (links: " + first + ", rechts: " + last + ")");
+
+                // Wie JUCE beim Loslassen das Ziel sucht: Komponente unter der Maus, dann die Eltern hinauf
+                if (auto* item = find (*editor))
+                {
+                    std::vector<juce::Slider*> sliders;
+                    std::function<void (juce::Component&)> collect = [&] (juce::Component& c)
+                    {
+                        if (auto* s = dynamic_cast<juce::Slider*> (&c))
+                            sliders.push_back (s);
+                        for (auto* child : c.getChildren())
+                            collect (*child);
+                    };
+                    collect (*item);
+                    int hits = 0;
+
+                    for (auto* slider : sliders)
+                    {
+                        const auto screen = slider->localPointToGlobal (slider->getLocalBounds().getCentre());
+                        auto* hit = editor->getComponentAt (editor->getLocalPoint (nullptr, screen));
+                        juce::DragAndDropTarget* target = nullptr;
+                        juce::Component* targetComponent = nullptr;
+                        const juce::DragAndDropTarget::SourceDetails probe (foleys::IDs::dragCC + "30", editor.get(), {});
+
+                        for (; hit != nullptr && target == nullptr; hit = hit->getParentComponent())
+                            if (auto* t = dynamic_cast<juce::DragAndDropTarget*> (hit); t != nullptr && t->isInterestedInDragSource (probe))
+                                target = t, targetComponent = hit;
+
+                        if (targetComponent == item && item->getControlledParameterID (item->getLocalPoint (nullptr, screen)).startsWith ("Flute_"))
+                            ++hits;
+                    }
+
+                    // Anzeige beim Ziehen und "CC"-Schilder: die Ebene kennt alle Knoepfe
+                    const auto targets = pms::MidiLearnOverlay::findTargets (*editor, processor);
+                    int resonatorTargets = 0;
+                    bool reverbFound = false;
+
+                    for (const auto& t : targets)
+                    {
+                        resonatorTargets += t.parameterId.startsWith ("Flute_") ? 1 : 0;
+                        reverbFound = reverbFound || (t.parameterId == pms::ids::reverbMix && ! t.bounds.isEmpty());
+                    }
+
+                    check (resonatorTargets == 6 && reverbFound,
+                           "MIDI-Learn-Anzeige kennt " + juce::String ((int) targets.size()) + " Knoepfe (6 Resonator-Knoepfe, Reverb Mix)");
+
+                    check (hits == (int) sliders.size() && hits == 6,
+                           "Loslassen ueber jedem Resonator-Knopf trifft das Panel und dessen Regler (" + juce::String (hits) + " von " + juce::String ((int) sliders.size()) + ")");
+                }
                 setParam (state, pms::ids::model, 0.0f);
             }
 

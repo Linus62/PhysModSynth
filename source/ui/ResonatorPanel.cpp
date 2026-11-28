@@ -128,6 +128,7 @@ ResonatorPanel::Knob* ResonatorPanel::addKnob (const ResonatorParam& p)
     knob->slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 72, 18);
 
     addAndMakeVisible (knob->label);
+    knob->slider.setLookAndFeel (&knobLookAndFeel);
     addAndMakeVisible (knob->slider);
     return knob;
 }
@@ -236,6 +237,17 @@ juce::String ResonatorPanel::getParameterIdAt (juce::Point<int> position) const
             return knob->parameterId;
 
     return {};
+}
+
+std::vector<ResonatorPanel::KnobArea> ResonatorPanel::getKnobAreas() const
+{
+    std::vector<KnobArea> areas;
+
+    for (auto* knob : knobs)
+        if (knob->slider.isVisible())
+            areas.push_back ({ knob->parameterId, knob->label.getText(), knob->slider.getBounds() });
+
+    return areas;
 }
 
 void ResonatorPanel::applyColours()

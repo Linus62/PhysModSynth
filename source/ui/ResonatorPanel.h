@@ -27,6 +27,14 @@ public:
     /** Fuer MIDI Learn: ID des Reglers an dieser Stelle (Host-Parameter oder "Live:<regler>"), sonst leer. */
     juce::String getParameterIdAt (juce::Point<int> position) const;
 
+    /** Fuer die Anzeige beim MIDI Learn: Bereich, Regler-ID und Name jedes Knopfs. */
+    struct KnobArea
+    {
+        juce::String parameterId, name;
+        juce::Rectangle<int> bounds;        // Knopf mit Wertanzeige, in Koordinaten des Panels
+    };
+    std::vector<KnobArea> getKnobAreas() const;
+
 private:
     struct Knob
     {
@@ -61,6 +69,7 @@ private:
     juce::AudioProcessorValueTreeState& state;
     LiveEngine& live;
     int currentModel = 0;
+    foleys::LookAndFeel knobLookAndFeel;        // wie die Effekt-Knoepfe ("FoleysFinest"); vor `knobs`, lebt laenger
     juce::OwnedArray<Knob> knobs;
     juce::String description;
     juce::ParameterAttachment modelAttachment;
@@ -77,6 +86,11 @@ public:
     ResonatorPanelItem (foleys::MagicGUIBuilder& builder, const juce::ValueTree& node);
 
     juce::String getControlledParameterID (juce::Point<int> position) override;
+
+    // Beim Ziehen des Lern-Felds keinen roten Text von foleys - die Anzeige macht MidiLearnOverlay
+    void itemDragEnter (const juce::DragAndDropTarget::SourceDetails&) override {}
+
+    ResonatorPanel* getPanel() const                { return panel.get(); }
 
     void update() override {}
     juce::Component* getWrappedComponent() override  { return panel.get(); }

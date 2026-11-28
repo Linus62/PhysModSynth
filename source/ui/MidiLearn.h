@@ -4,6 +4,8 @@
 
 #include <foleys_gui_magic/foleys_gui_magic.h>
 
+#include <map>
+
 class PhysModSynthProcessor;
 
 namespace pms
@@ -103,6 +105,50 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MidiMappings)
 };
 
+class MidiLearnBox;
+
+/** Durchsichtige Ebene ueber dem ganzen Fenster (faengt keine Maus):
+      - beim Ziehen des Lern-Felds: Rahmen um den Knopf unter der Maus und "CC 21 -> Name"
+      - immer: kleines Schild "CC 21" an jedem zugeordneten Knopf
+      - kurz nach einer neuen Zuordnung: der Knopf leuchtet auf
+    Gehoert dem MidiLearnBox, das sie in den Plugin-Editor einhaengt. */
+class MidiLearnOverlay final : public juce::Component,
+                               private juce::Timer,
+                               private juce::ComponentListener
+{
+public:
+    MidiLearnOverlay (MidiLearnBox& box, PhysModSynthProcessor& processor);
+    ~MidiLearnOverlay() override;
+
+    void attachTo (juce::Component* editor);
+    void paint (juce::Graphics&) override;
+
+    struct Target
+    {
+        juce::String parameterId, name;
+        juce::Rectangle<int> bounds;        // in Koordinaten des Editors
+    };
+
+    /** Alle Knoepfe, denen ein Controller zugeordnet werden kann (auch fuer Tests). */
+    static std::vector<Target> findTargets (juce::Component& editor, PhysModSynthProcessor& processor);
+
+private:
+    void timerCallback() override;
+    void componentMovedOrResized (juce::Component&, bool, bool) override;
+    const Target* targetAt (juce::Point<int> position) const;
+
+    MidiLearnBox& box;
+    PhysModSynthProcessor& processor;
+    juce::Component::SafePointer<juce::Component> editor;
+
+    std::vector<Target> targets;
+    std::map<juce::String, int> controllerOf;       // Regler-ID -> CC
+    juce::String signature;                         // aendert sich -> neu zeichnen
+    juce::String hoveredId, flashId;
+    juce::uint32 flashStart = 0;
+    bool wasDragging = false;
+};
+
 /** Lern-Feld: zeigt den zuletzt bewegten Controller. Mit der Maus auf einen Regler ziehen
     = zuordnen; anklicken = Liste der Zuordnungen (zum Entfernen).
     In magic.xml als <MidiLearnBox/> verwendbar. */
@@ -112,8 +158,13 @@ class MidiLearnBox final : public juce::Component,
 {
 public:
     explicit MidiLearnBox (PhysModSynthProcessor& processor);
+    ~MidiLearnBox() override;
 
     void paint (juce::Graphics&) override;
+    void parentHierarchyChanged() override;
+
+    bool isDragging() const                 { return dragging; }
+    int getDraggedController() const;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
 
@@ -127,6 +178,7 @@ private:
     int shownController = -1, shownCount = -1;
     juce::uint32 shownActivity = 0xffffffff;
     bool dragging = false;
+    std::unique_ptr<MidiLearnOverlay> overlay;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MidiLearnBox)
 };

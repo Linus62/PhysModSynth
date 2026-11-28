@@ -52,8 +52,8 @@
                            button-on-text="FF14171C"/>
         </View>
         <ResonatorView class="plain" flex-grow="1" min-height="100"/>
-        <ResonatorPanel class="plain" flex-grow="1" min-height="130" lookAndFeel="FoleysFinest" knob-fill="FFE0A030"
-                        knob-outline="FF3A404B" knob-thumb="FFF2F2F2" knob-text="FFD8DCE2"/>
+        <ResonatorPanel class="plain" flex-grow="1" min-height="130" lookAndFeel="FoleysFinest" knob-fill="FF4C8DD6"
+                        knob-outline="FF3A404B" knob-thumb="FF4C8DD6" knob-text="FFD8DCE2"/>
       </View>
       <View class="panel" caption="Output" flex-direction="column" flex-grow="1"
             max-width="190">
